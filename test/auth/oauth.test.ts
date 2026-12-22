@@ -321,6 +321,14 @@ describe('sessions', () => {
     ]);
   });
 
+  it('lets several people sign in at once', async () => {
+    const names = ['alice', 'bob', 'alice', 'bob', 'alice'];
+    const started = Date.now();
+    await Promise.all(names.map((name) => signIn(name)));
+    // They share only the overall pace, whose burst fits them all.
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
   it('keeps every MyAnimeList token out of storage, responses and logs', async () => {
     const logs: string[] = [];
     for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -329,16 +337,16 @@ describe('sessions', () => {
     const tokens = await signIn('alice');
     const result = await myProfile(await connect(tokens.access_token));
 
-    const { keys } = await server.oauthData.list();
-    const values = await Promise.all(keys.map(({ name }) => server.oauthData.get(name)));
-    const vault = [...server.written];
-    expect(vault.some(([key]) => key.startsWith('mal-tokens:'))).toBe(true);
-    const everything = JSON.stringify([tokens, result, keys, values, vault, logs]);
+    const stored = [...server.written];
+    for (const space of ['oauth/', 'vault/7:']) {
+      expect(stored.some(([key]) => key.startsWith(space))).toBe(true);
+    }
+    const everything = JSON.stringify([tokens, result, stored, logs]);
     expect(everything).not.toMatch(/mal-(access|refresh|secret)/);
     expect(everything).not.toContain(CLIENT_SECRET);
-    expect(JSON.stringify([keys, values, vault, logs])).not.toContain(tokens.access_token);
+    expect(JSON.stringify([stored, logs])).not.toContain(tokens.access_token);
     // Nor anything about the person besides their number.
-    expect(JSON.stringify([keys, values, vault])).not.toContain('alice');
+    expect(JSON.stringify(stored)).not.toContain('alice');
   });
 
   it('renews an expired sign-in once, however many requests need it', async () => {

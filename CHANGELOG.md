@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Página de cuenta para gestionar conexiones y borrar los datos, claves para clientes sin
+  navegador y política de privacidad, que se acepta antes de entrar.
 - Login con MyAnimeList mediante OAuth 2.1, con consentimiento por cliente, tokens cifrados
   por conexión y renovación con bloqueo entre instancias. `/mcp` exige haber iniciado sesión.
 - Herramienta `get_my_profile`.

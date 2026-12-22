@@ -9,6 +9,7 @@ const valid = {
   MAL_CLIENT_ID: '0123456789abcdef0123456789abcdef',
   MAL_CLIENT_SECRET: 'a'.repeat(64),
   CRON_SECRET: 'long-enough-secret',
+  CONTACT_EMAIL: 'hello@example.com',
   KV_REST_API_URL: 'https://redis.example.com',
   KV_REST_API_TOKEN: 'redis-token',
 };
@@ -22,6 +23,7 @@ describe('loadConfig', () => {
       allowedOrigins: ['app.example.com', 'other.example'],
       serverVersion: '1.2.3',
       cronSecret: 'long-enough-secret',
+      contactEmail: 'hello@example.com',
       malApp: {
         clientId: '0123456789abcdef0123456789abcdef',
         clientSecret: 'a'.repeat(64),
@@ -49,6 +51,8 @@ describe('loadConfig', () => {
     ['MAL_CLIENT_SECRET', 'too-short'],
     ['CRON_SECRET', undefined],
     ['CRON_SECRET', 'short'],
+    ['CONTACT_EMAIL', undefined],
+    ['CONTACT_EMAIL', 'not-an-email'],
     ['KV_REST_API_URL', undefined],
     ['KV_REST_API_URL', 'http://redis.example.com'],
     ['KV_REST_API_TOKEN', undefined],

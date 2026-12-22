@@ -4,7 +4,7 @@ Servidor MCP remoto para la API de [MyAnimeList](https://myanimelist.net). Cada 
 inicia sesión con su propia cuenta y lo usa desde cualquier cliente MCP compatible (Claude,
 Gemini CLI, VS Code, Cursor…). No es oficial ni está asociado a MyAnimeList.
 
-> Estado: **fase 4**, el login. Aún no está publicado ni puede cambiar listas. Ver
+> Estado: **fase 5**, la página de cuenta. Aún no está publicado ni puede cambiar listas. Ver
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Proyecto independiente: no comparte código, infraestructura ni credenciales con
@@ -40,6 +40,19 @@ Los tokens de MyAnimeList se guardan cifrados (AES-GCM) con una clave distinta p
 conexión, que solo viaja dentro del acceso del cliente. Renovarlos anula los anteriores, así
 que una sola petición lo hace cada vez y las demás esperan el resultado.
 
+## Cuenta, claves y privacidad
+
+En `/account` cada persona ve y desconecta sus aplicaciones, crea claves y borra sus datos.
+
+- **Claves** (`Authorization: Bearer atmcp_…`): para clientes que no pueden abrir un navegador.
+  Se muestran una sola vez y duran 30, 90 o 365 días. Cada una se confirma en MyAnimeList y
+  tiene sus propios tokens, así que terminar una no afecta a nada más. Dejan de funcionar tras
+  30 días sin uso, lo que dura la renovación de MyAnimeList.
+- **Datos:** se guarda el ID de usuario, nunca el nombre, el perfil ni las listas. El nombre que
+  muestra la página está en una cookie del navegador.
+- **Privacidad:** `/privacy` debe coincidir con lo que hace el código. Se enlaza y se acepta
+  antes de cada inicio de sesión, como exige la licencia de MyAnimeList.
+
 ## Stack
 
 - Función de Vercel (Node.js), sin estado (escala horizontalmente).
@@ -64,6 +77,8 @@ npm run build        # el paquete que se publica, en .vercel/output
 | ---------------------------- | ---------------------------------------- |
 | `POST /mcp`                  | Endpoint MCP (streamable HTTP)           |
 | `GET /health`                | Estado y versión                         |
+| `/`, `/privacy`              | Presentación y política de privacidad    |
+| `/login`, `/account`         | Sesión en la web y gestión de la cuenta  |
 | `/authorize`, `/callback`    | Consentimiento y vuelta de MyAnimeList   |
 | `/oauth/*`, `/.well-known/*` | Tokens, registro de clientes y metadatos |
 | `/internal/cleanup`          | Limpieza diaria de datos caducados       |
@@ -83,8 +98,9 @@ Para probarlo, `npx @modelcontextprotocol/inspector` con _Streamable HTTP_ y
 [MyAnimeList](https://myanimelist.net/apiconfig), cuya _App Redirect URL_ debe ser
 `PUBLIC_URL` seguida de `/callback`.
 
-Un servidor público necesita además `KV_REST_API_URL` y `KV_REST_API_TOKEN` (Upstash Redis)
-y `CRON_SECRET`, que protege la limpieza diaria. En local, sin ellas, los datos viven en
+Un servidor público necesita además `KV_REST_API_URL` y `KV_REST_API_TOKEN` (Upstash Redis),
+`CRON_SECRET`, que protege la limpieza diaria, y `CONTACT_EMAIL`, el correo público para dudas
+y avisos de abuso. En local, sin ellas, los datos viven en
 memoria y se pierden al reiniciar.
 
 Los tests del almacén se ejecutan también contra una base real si existen `TEST_REDIS_URL` y

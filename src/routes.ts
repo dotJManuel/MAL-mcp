@@ -1,4 +1,9 @@
 /** Public HTTP paths served. */
+export const HOME_PATH = '/';
+export const PRIVACY_PATH = '/privacy';
+/** Where users manage their connections, API keys and data. */
+export const ACCOUNT_PATH = '/account';
+export const LOGIN_PATH = '/login';
 export const MCP_PATH = '/mcp';
 export const HEALTH_PATH = '/health';
 /** This server's consent page, where MCP clients send the user. */

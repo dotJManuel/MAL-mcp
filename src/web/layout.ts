@@ -83,27 +83,39 @@ const ERRORS = {
   en: {
     title: 'The connection could not be completed',
     app: 'Go back to your app and connect again.',
+    account: 'Go back to your account',
   },
   es: {
     title: 'No se pudo completar la conexión',
     app: 'Vuelve a tu aplicación y conéctala de nuevo.',
+    account: 'Volver a tu cuenta',
   },
 };
 
 export interface ErrorPage {
+  /** Where the user came from: an MCP client, or this website. */
+  readonly from?: 'app' | 'account';
+  readonly headers?: Headers;
   readonly detail: string;
   readonly language: Language;
   readonly status?: number;
 }
 
-export function errorPage({ detail, language, status = 400 }: ErrorPage): Response {
+export function errorPage({
+  detail,
+  language,
+  status = 400,
+  from = 'app',
+  headers,
+}: ErrorPage): Response {
   const t = ERRORS[language];
   return renderPage({
     title: t.title,
     body: html`<h1>${t.title}</h1>
-      <p>${t.app}</p>
+      <p>${from === 'account' ? html`<a href="/account">${t.account}</a>` : t.app}</p>
       <p class="note">${detail}</p>`,
     language,
     status,
+    ...(headers && { headers }),
   });
 }

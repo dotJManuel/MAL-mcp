@@ -29,6 +29,7 @@ const ConfigSchema = z.object({
   PUBLIC_URL: publicOrigin,
   ALLOWED_ORIGINS: hostnameList.default([]),
   SERVER_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/, 'SERVER_VERSION must be semver'),
+  CONTACT_EMAIL: z.union([z.literal(''), z.email()]).default(''),
   MAL_CLIENT_ID: z.string().regex(/^[0-9a-f]{32}$/, 'MAL_CLIENT_ID must be 32 hex digits'),
   MAL_CLIENT_SECRET: z.string().regex(/^[0-9a-z]{64}$/i, 'MAL_CLIENT_SECRET must be 64 characters'),
   // The names Vercel gives them when an Upstash database is connected.
@@ -48,6 +49,8 @@ export interface Config {
   readonly allowedOrigins: readonly string[];
   readonly serverVersion: string;
   /** Absent only in local development, which then keeps data in memory. */
+  /** Shown in the privacy policy, to ask questions and to report abuse. */
+  readonly contactEmail: string;
   readonly redis: RedisCredentials | undefined;
   /** Proves that a clean-up request comes from the scheduler. */
   readonly cronSecret: string | undefined;
@@ -77,6 +80,7 @@ export function loadConfig(env: Record<string, unknown>): Config {
   const redis = url !== undefined && token !== undefined ? { url, token } : undefined;
   if (publicUrl.protocol === 'https:') {
     const missing = [
+      data.CONTACT_EMAIL === '' && 'CONTACT_EMAIL',
       !redis && 'KV_REST_API_URL and KV_REST_API_TOKEN',
       data.CRON_SECRET === undefined && 'CRON_SECRET',
     ].filter((name) => name !== false);
@@ -90,6 +94,7 @@ export function loadConfig(env: Record<string, unknown>): Config {
     allowedHosts: [publicUrl.hostname],
     allowedOrigins: data.ALLOWED_ORIGINS,
     serverVersion: data.SERVER_VERSION,
+    contactEmail: data.CONTACT_EMAIL,
     redis,
     cronSecret: data.CRON_SECRET,
     malApp: {

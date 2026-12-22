@@ -21,11 +21,13 @@ interface FakeAccount {
 /**
  * Starts the server over and replaces its network with a small MyAnimeList.
  * The code `<name>` signs in as that account. Its tokens are
- * `mal-access-<name>-<n>`: as in the real one, each renewal cancels the last.
+ * `mal-access-<name>-<sign-in>-<n>`: as in the real one, renewing cancels the
+ * last access token of that sign-in, and leaves the others alone.
  */
 export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
   resetServer();
-  const generations = new Map<string, number>();
+  /** The current generation of each sign-in. They are independent. */
+  const signIns: { name: string; generation: number }[] = [];
   const revoked = new Set<string>();
   const verifiers: (string | null)[] = [];
   const pages = new Map<string, () => Response>();
@@ -33,21 +35,24 @@ export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
   let renewals = 0;
   let outage = false;
 
-  function issue(name: string): Response {
-    const generation = (generations.get(name) ?? 0) + 1;
-    generations.set(name, generation);
+  function issue(index: number): Response {
+    const signIn = signIns[index];
+    if (!signIn) throw new Error('unknown sign-in');
+    signIn.generation += 1;
+    const id = `${signIn.name}-${index.toString()}-${signIn.generation.toString()}`;
     return Response.json({
       token_type: 'Bearer',
-      expires_in: accounts[name]?.expiresIn ?? 2_415_600,
-      access_token: `mal-access-${name}-${generation.toString()}`,
-      refresh_token: `mal-refresh-${name}-${generation.toString()}`,
+      expires_in: accounts[signIn.name]?.expiresIn ?? 2_678_400,
+      access_token: `mal-access-${id}`,
+      refresh_token: `mal-refresh-${id}`,
     });
   }
-  /** The account a token belongs to, if it is the current one. */
-  function owner(token: string | undefined): string | undefined {
-    const [, name = '', generation] = /^mal-(?:access|refresh)-(.+)-(\d+)$/.exec(token ?? '') ?? [];
-    const current = generations.get(name)?.toString() === generation && !revoked.has(name);
-    return current && name in accounts ? name : undefined;
+  /** The sign-in a token belongs to, if it is its current one. */
+  function owner(token: string | null | undefined): number | undefined {
+    const [, name = '', index = '', generation] =
+      /^mal-(?:access|refresh)-(.+)-(\d+)-(\d+)$/.exec(token ?? '') ?? [];
+    const current = signIns[Number(index)]?.generation.toString() === generation;
+    return index !== '' && current && !revoked.has(name) ? Number(index) : undefined;
   }
   const refuse = (error: string, status: number) =>
     Response.json({ error, message: 'mal-secret-detail' }, { status });
@@ -66,19 +71,22 @@ export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
         }
         if (form.get('grant_type') === 'refresh_token') {
           renewals += 1;
-          const name = owner(form.get('refresh_token') ?? undefined);
+          const signIn = owner(form.get('refresh_token'));
           // Long enough for simultaneous requests to overlap.
           await new Promise((resolve) => setTimeout(resolve, 20));
-          return name === undefined ? refuse('invalid_request', 401) : issue(name);
+          return signIn === undefined ? refuse('invalid_request', 401) : issue(signIn);
         }
         verifiers.push(form.get('code_verifier'));
         const code = form.get('code') ?? '';
-        return code in accounts ? issue(code) : refuse('invalid_grant', 400);
+        return code in accounts
+          ? issue(signIns.push({ name: code, generation: 0 }) - 1)
+          : refuse('invalid_request', 400);
       }
 
       if (request.url.startsWith('https://api.myanimelist.net/v2/users/@me')) {
-        const name = owner(request.headers.get('authorization')?.replace('Bearer ', ''));
-        const id = name === undefined ? undefined : accounts[name]?.id;
+        const signIn = owner(request.headers.get('authorization')?.replace('Bearer ', ''));
+        const name = signIns[signIn ?? -1]?.name;
+        const id = accounts[name ?? '']?.id;
         return id === undefined ? refuse('invalid_token', 401) : Response.json({ id, name });
       }
 
@@ -123,6 +131,19 @@ export class Browser {
       else this.cookies.set(pair.slice(0, at), pair.slice(at + 1));
     }
     return response;
+  }
+
+  /** Submits a form on the account page. */
+  change(fields: Record<string, string>, origin = BASE): Promise<Response> {
+    return this.post('/account', fields, origin);
+  }
+
+  post(path: string, fields: Record<string, string> = {}, origin = BASE): Promise<Response> {
+    return this.open(path, {
+      method: 'POST',
+      headers: { origin },
+      body: new URLSearchParams(fields),
+    });
   }
 
   submit(html: string, decision: 'approve' | 'deny'): Promise<Response> {
@@ -223,6 +244,20 @@ export async function signIn(
   });
   if (!response.ok) throw new Error(await response.text());
   return response.json() as Promise<Tokens>;
+}
+
+/** Signs in on the website. */
+export async function webSignIn(name: string): Promise<Browser> {
+  const browser = new Browser();
+  const back = await browser.open(await returnUrl(browser.post('/login'), name));
+  if (back.headers.get('location') !== '/account') throw new Error(await back.text());
+  return browser;
+}
+
+/** Where MyAnimeList sends the browser back, after a redirect to it. */
+export async function returnUrl(redirect: Promise<Response>, code: string): Promise<string> {
+  const state = location(await redirect).searchParams.get('state') ?? '';
+  return `/callback?code=${code}&state=${state}`;
 }
 
 export const ping = (token: string): Promise<Response> =>

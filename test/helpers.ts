@@ -1,7 +1,7 @@
 import { createApp, type App } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createLogger } from '../src/infra/logger.js';
-import { createKeyValue, createMemoryStore, type KeyValue } from '../src/platform/store.js';
+import { createMemoryStore, type Store } from '../src/platform/store.js';
 
 export const BASE = 'http://localhost:8788';
 export const MCP_URL = new URL('/mcp', BASE);
@@ -19,31 +19,38 @@ export const testConfig = loadConfig({
 
 interface TestServer {
   readonly app: App;
-  /** What the OAuth library has stored, to look into it. */
-  readonly oauthData: KeyValue;
-  /** Everything else written, by key. Deleted values stay. */
+  readonly store: Store;
+  /** Everything ever stored, by key. Deleted values stay. */
   readonly written: Map<string, string>;
 }
 
 function start(): TestServer {
   const store = createMemoryStore();
   const written = new Map<string, string>();
-  const spied = {
+  const spied: Store = {
     ...store,
     write: (key: string, value: string, ttlSeconds: number) => {
       written.set(key, value);
       return store.write(key, value, ttlSeconds);
     },
+    putRecord: (space, name, value, expiresAt) => {
+      written.set(`${space}/${name}`, value);
+      return store.putRecord(space, name, value, expiresAt);
+    },
   };
   const waitUntil = (promise: Promise<unknown>) => void promise;
   return {
     app: createApp(testConfig, { store: spied, waitUntil }, createLogger()),
-    oauthData: createKeyValue(store, 'oauth'),
+    store,
     written,
   };
 }
 
 export let server = start();
+
+/** Names of the records kept now in a space. */
+export const recordNames = (space: 'oauth' | 'account' | 'vault'): Promise<string[]> =>
+  server.store.listNames(space, '', '', 1000);
 
 /** Starts over with an empty store, pace included. */
 export function resetServer(): void {

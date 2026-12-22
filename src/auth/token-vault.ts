@@ -2,8 +2,9 @@ import * as z from 'zod/v4';
 
 import { MalError } from '../infra/errors.js';
 import { errorMessage, type Logger } from '../infra/logger.js';
-import type { Store } from '../platform/store.js';
+import { createKeyValue, type KeyValue, type Store } from '../platform/store.js';
 import { refreshTokens, type MalApp, type MalTokens } from './mal-oauth.js';
+import { createKey, seal, unseal } from './sealing.js';
 import type { Session } from './session.js';
 
 const DAY = 24 * 60 * 60;
@@ -25,23 +26,29 @@ const recordSchema = z.object({
 });
 type Tokens = z.output<typeof recordSchema>;
 
-export type VaultRef = Pick<Session, 'connectionId' | 'vaultKey'>;
+/** Locates the tokens of a connection, without the means to read them. */
+export type VaultEntry = Pick<Session, 'userId' | 'connectionId'>;
 
 export interface TokenVault {
   /** Keeps the tokens of a new connection. Returns the only key to them. */
-  create(connectionId: string, tokens: MalTokens): Promise<VaultRef>;
+  create(userId: string, tokens: MalTokens): Promise<Session>;
   /**
    * An access token that should work, renewed if needed. `rejected` is one that
    * MyAnimeList has just refused, so it is not given back.
    */
-  getAccessToken(ref: VaultRef, rejected?: string): Promise<string>;
-  has(ref: VaultRef): Promise<boolean>;
-  remove(connectionId: string): Promise<void>;
+  getAccessToken(session: Session, rejected?: string): Promise<string>;
+  has(entry: VaultEntry): Promise<boolean>;
+  remove(entry: VaultEntry): Promise<void>;
+  /** Everything of a user, even what no connection refers to any more. */
+  removeAll(userId: string): Promise<void>;
 }
 
 const now = () => Math.floor(Date.now() / 1000);
-const recordKey = (connectionId: string) => `mal-tokens:${connectionId}`;
+const recordName = ({ userId, connectionId }: VaultEntry) => `${userId}:${connectionId}`;
 const lockKey = (connectionId: string) => `mal-tokens-lock:${connectionId}`;
+
+/** Where the vault keeps its records. */
+export const createVaultRecords = (store: Store): KeyValue => createKeyValue(store, 'vault');
 
 /**
  * MyAnimeList's tokens, encrypted. Renewing them cancels the previous ones, so
@@ -49,7 +56,10 @@ const lockKey = (connectionId: string) => `mal-tokens-lock:${connectionId}`;
  * whichever instance it runs on.
  */
 export function createTokenVault(store: Store, app: MalApp, logger: Logger): TokenVault {
-  async function save({ connectionId, vaultKey }: VaultRef, tokens: MalTokens): Promise<Tokens> {
+  const records = createVaultRecords(store);
+  const has = async (entry: VaultEntry) => (await records.get(recordName(entry))) !== null;
+
+  async function save(session: Session, tokens: MalTokens): Promise<Tokens> {
     const issuedAt = now();
     const record: Tokens = {
       accessToken: tokens.accessToken,
@@ -57,14 +67,17 @@ export function createTokenVault(store: Store, app: MalApp, logger: Logger): Tok
       renewAt: issuedAt + Math.min(Math.floor(tokens.expiresIn * 0.8), MAX_AGE_SECONDS),
       expiresAt: issuedAt + tokens.expiresIn,
     };
-    const sealed = await seal(JSON.stringify(record), vaultKey, connectionId);
-    await store.write(recordKey(connectionId), sealed, RECORD_TTL_SECONDS);
+    const name = recordName(session);
+    await records.put(name, await seal(JSON.stringify(record), session.vaultKey, name), {
+      expirationTtl: RECORD_TTL_SECONDS,
+    });
     return record;
   }
 
-  async function load({ connectionId, vaultKey }: VaultRef): Promise<Tokens> {
-    const sealed = await store.read(recordKey(connectionId));
-    const text = sealed === null ? undefined : await open(sealed, vaultKey, connectionId);
+  async function load(session: Session): Promise<Tokens> {
+    const name = recordName(session);
+    const sealed = await records.get(name);
+    const text = sealed === null ? undefined : await unseal(sealed, session.vaultKey, name);
     if (text === undefined) {
       throw new MalError('unauthorized', 'The MyAnimeList sign-in has expired');
     }
@@ -86,20 +99,25 @@ export function createTokenVault(store: Store, app: MalApp, logger: Logger): Tok
     }
   }
 
-  async function getAccessToken(ref: VaultRef, rejected?: string): Promise<string> {
+  async function getAccessToken(session: Session, rejected?: string): Promise<string> {
     const works = (tokens: Tokens) => tokens.accessToken !== rejected && tokens.expiresAt > now();
     const isFresh = (tokens: Tokens) => works(tokens) && tokens.renewAt > now();
     const deadline = Date.now() + MAX_WAIT_MS;
 
     for (;;) {
-      const tokens = await load(ref);
+      const tokens = await load(session);
       if (isFresh(tokens)) return tokens.accessToken;
       try {
-        const renewed = await withLock(ref.connectionId, async () => {
+        const renewed = await withLock(session.connectionId, async () => {
           // Someone may have renewed it between reading it and getting the lock.
-          const latest = await load(ref);
+          const latest = await load(session);
           if (isFresh(latest)) return latest;
-          return save(ref, await refreshTokens(app, latest.refreshToken));
+          const renewed = await refreshTokens(app, latest.refreshToken);
+          // The user may have disconnected meanwhile: that must not undo it.
+          if (!(await has(session))) {
+            throw new MalError('unauthorized', 'The connection was removed');
+          }
+          return save(session, renewed);
         });
         if (renewed) return renewed.accessToken;
       } catch (error) {
@@ -116,55 +134,21 @@ export function createTokenVault(store: Store, app: MalApp, logger: Logger): Tok
   }
 
   return {
-    async create(connectionId, tokens) {
-      const key = crypto.getRandomValues(new Uint8Array(32));
-      const ref = { connectionId, vaultKey: Buffer.from(key).toString('base64') };
-      await save(ref, tokens);
-      return ref;
+    async create(userId, tokens) {
+      const session = { userId, connectionId: crypto.randomUUID(), vaultKey: createKey() };
+      await save(session, tokens);
+      return session;
     },
     getAccessToken,
-    has: async ({ connectionId }) => (await store.read(recordKey(connectionId))) !== null,
-    remove: (connectionId) => store.remove(recordKey(connectionId)),
+    has,
+    remove: (entry) => records.delete(recordName(entry)),
+    async removeAll(userId) {
+      let cursor: string | null = null;
+      do {
+        const page = await records.list({ prefix: `${userId}:`, cursor });
+        for (const { name } of page.keys) await records.delete(name);
+        cursor = page.list_complete ? null : page.cursor;
+      } while (cursor !== null);
+    },
   };
-}
-
-const IV_BYTES = 12;
-
-function importKey(vaultKey: string, usage: 'encrypt' | 'decrypt') {
-  return crypto.subtle.importKey('raw', Buffer.from(vaultKey, 'base64'), 'AES-GCM', false, [usage]);
-}
-
-/** Bound to the connection, so one record cannot take the place of another. */
-async function seal(text: string, vaultKey: string, connectionId: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const additionalData = Buffer.from(connectionId);
-  const key = await importKey(vaultKey, 'encrypt');
-  const sealed = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData },
-    key,
-    Buffer.from(text),
-  );
-  return Buffer.concat([iv, Buffer.from(sealed)]).toString('base64');
-}
-
-/** Undefined if the key is not the one, or the record was changed. */
-async function open(
-  sealed: string,
-  vaultKey: string,
-  connectionId: string,
-): Promise<string | undefined> {
-  const bytes = Buffer.from(sealed, 'base64');
-  const iv = bytes.subarray(0, IV_BYTES);
-  const additionalData = Buffer.from(connectionId);
-  try {
-    const key = await importKey(vaultKey, 'decrypt');
-    const text = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData },
-      key,
-      bytes.subarray(IV_BYTES),
-    );
-    return Buffer.from(text).toString();
-  } catch {
-    return undefined;
-  }
 }

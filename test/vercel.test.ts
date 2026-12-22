@@ -12,6 +12,7 @@ describe('Vercel entry point', () => {
     vi.resetModules();
     vi.stubEnv('MAL_CLIENT_ID', '0'.repeat(32));
     vi.stubEnv('MAL_CLIENT_SECRET', '0'.repeat(64));
+    vi.stubEnv('CONTACT_EMAIL', 'hello@example.com');
     vi.stubEnv('CRON_SECRET', '0'.repeat(16));
     vi.stubEnv('KV_REST_API_URL', 'https://redis.example.com');
     vi.stubEnv('KV_REST_API_TOKEN', 'token');

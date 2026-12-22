@@ -11,7 +11,7 @@ export const sessionSchema = z.object({
   userId: z.string().min(1),
   /** Ties the session to its grant and to its tokens in the vault. */
   connectionId: z.string().min(1),
-  /** Base64. Kept nowhere else, so stored tokens are useless on their own. */
+  /** Kept nowhere else, so stored tokens are useless on their own. */
   vaultKey: z.string().min(1),
 });
 export type Session = z.output<typeof sessionSchema>;

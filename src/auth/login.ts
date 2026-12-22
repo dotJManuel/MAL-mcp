@@ -107,8 +107,8 @@ async function finishLogin(request: Request, deps: LoginDeps): Promise<Response>
   let session: Session;
   try {
     const tokens = await exchangeCode(app, code, data.verifier);
-    const userId = await identify(mal, tokens);
-    session = { userId, ...(await vault.create(crypto.randomUUID(), tokens)) };
+    const { userId } = await identify(mal, tokens);
+    session = await vault.create(userId, tokens);
   } catch (error) {
     logger.error('mal_login_failed', { message: errorMessage(error) });
     headers.set('Location', authorizationErrorRedirect(authRequest, 'temporarily_unavailable'));

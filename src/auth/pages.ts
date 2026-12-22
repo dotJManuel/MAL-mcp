@@ -21,6 +21,8 @@ const MESSAGES = {
       'MyAnimeList has a single permission, which also covers changes. This server only uses it for what is listed here, and never shares your MyAnimeList access with the app.',
     allow: 'Continue with MyAnimeList',
     deny: 'Cancel',
+    privacy: html`By continuing you accept the
+      <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.`,
     unofficial: 'Unofficial service, not affiliated with MyAnimeList.',
   },
   es: {
@@ -40,6 +42,8 @@ const MESSAGES = {
       'MyAnimeList tiene un único permiso, que también incluye hacer cambios. Este servidor solo lo usa para lo indicado aquí y nunca comparte tu acceso a MyAnimeList con la aplicación.',
     allow: 'Continuar con MyAnimeList',
     deny: 'Cancelar',
+    privacy: html`Al continuar aceptas la
+      <a href="/privacy" target="_blank" rel="noopener">política de privacidad</a>.`,
     unofficial: 'Servicio no oficial, sin relación con MyAnimeList.',
   },
 };
@@ -68,6 +72,7 @@ export function consentPage(
       <li>${t.access}</li>
     </ul>
     <p class="note">${t.scopeNote}</p>
+    <p class="note">${t.privacy}</p>
     <form method="post">
       <input type="hidden" name="handle" value="${handle}" />
       <button class="primary" name="decision" value="approve">${t.allow}</button>

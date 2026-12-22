@@ -7,30 +7,52 @@ import {
   originValidationResponse,
 } from '@modelcontextprotocol/server';
 
+import { createApiKeyStore } from './auth/api-keys.js';
 import { handleAuthorize, handleCallback, type LoginDeps } from './auth/login.js';
 import { createAuthorizationServer, revokeConnection, type AuthEnv } from './auth/oauth.js';
 import { READ_SCOPE } from './auth/scopes.js';
 import { sessionSchema, type Session } from './auth/session.js';
-import { createTokenVault } from './auth/token-vault.js';
+import { createTokenVault, createVaultRecords } from './auth/token-vault.js';
 import { cleanUp } from './cleanup.js';
 import type { Config } from './config.js';
 import { insecureRequestResponse } from './infra/https.js';
 import { errorMessage, type Logger } from './infra/logger.js';
 import { createKeyValue } from './platform/store.js';
 import {
+  ACCOUNT_PATH,
   AUTHORIZE_PATH,
   CALLBACK_PATH,
   CLEANUP_PATH,
   HEALTH_PATH,
+  HOME_PATH,
+  LOGIN_PATH,
   MCP_PATH,
+  PRIVACY_PATH,
   REGISTER_PATH,
   RESOURCE_METADATA_PREFIX,
 } from './routes.js';
 import { createServer, SERVER_TITLE } from './server.js';
 import { createGateway, type Platform, type Services } from './services.js';
+import {
+  createWebSessionStore,
+  finishWebLogin,
+  handleAccount,
+  handleLogin,
+  isWebLogin,
+  revokeApiKey,
+  type AccountDeps,
+} from './web/account.js';
+import { pickLanguage } from './web/layout.js';
+import { homePage, privacyPage } from './web/public-pages.js';
 
 /** Open to anyone and costly: each one writes to storage or calls MyAnimeList. */
-const RATE_LIMITED_PATHS = new Set([AUTHORIZE_PATH, CALLBACK_PATH, REGISTER_PATH]);
+const RATE_LIMITED_PATHS = new Set([
+  ACCOUNT_PATH,
+  AUTHORIZE_PATH,
+  CALLBACK_PATH,
+  LOGIN_PATH,
+  REGISTER_PATH,
+]);
 
 const MAX_REQUESTS_PER_MINUTE = 60;
 /** Leaves room to finish within the function's 60 seconds. */
@@ -45,6 +67,8 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
   const { store, waitUntil } = platform;
   const oauthData = createKeyValue(store, 'oauth');
   const env: AuthEnv = { OAUTH_KV: oauthData as unknown as KVNamespace };
+  const accountData = createKeyValue(store, 'account');
+  const apiKeys = createApiKeyStore(accountData);
   const gateway = createGateway(platform, config, logger);
   const vault = createTokenVault(store, config.malApp, logger);
   const authorizationServer = createAuthorizationServer(config, vault, logger);
@@ -57,6 +81,19 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
     },
     requiredScopes: [READ_SCOPE],
     validateToken: (requestEnv) => async (resource, token) => {
+      if (apiKeys.recognizes(token)) {
+        const key = await apiKeys.open(token);
+        return (
+          key && {
+            props: key.data,
+            audience: resource,
+            expiresAt: key.expiresAt,
+            scope: [READ_SCOPE],
+            userId: key.userId,
+            clientId: 'api-key',
+          }
+        );
+      }
       const valid = await authorizationServer.validateToken(resource, token, requestEnv);
       // A session this version cannot read gets a 401, so the user signs in again.
       const session = sessionSchema.safeParse(valid?.props);
@@ -75,7 +112,9 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
             getAccessToken: (rejected) => vault.getAccessToken(session, rejected),
           }),
           disconnect: async () => {
-            await vault.remove(session.connectionId);
+            const key = await apiKeys.open(auth.token);
+            if (key) return revokeApiKey({ apiKeys, vault }, session, key.id);
+            await vault.remove(session);
             await revokeConnection(authorizationServer.getOAuthApi(requestEnv), session);
           },
         };
@@ -100,12 +139,16 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
     },
   });
 
-  const login: LoginDeps = {
+  const deps: LoginDeps & AccountDeps = {
     logger,
     oauth: authorizationServer.getOAuthApi(env),
     app: config.malApp,
     mal: gateway,
     vault,
+    sessions: createWebSessionStore(accountData),
+    apiKeys,
+    publicUrl: config.publicUrl,
+    mcpUrl: config.mcpUrl,
   };
 
   /** Slows down floods, counting each address and path separately. */
@@ -123,7 +166,7 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
       return json({ error: 'unauthorized' }, 401);
     }
     const done = await cleanUp({
-      spaces: [oauthData],
+      spaces: [oauthData, accountData, createVaultRecords(store)],
       purge: (cursor) =>
         authorizationServer.purgeExpiredData(env, cursor === undefined ? {} : { cursor }),
       deadline: Date.now() + CLEANUP_MS,
@@ -160,8 +203,21 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
     if (RATE_LIMITED_PATHS.has(pathname) && (await isFlooding(request, pathname))) {
       return json({ error: 'too_many_requests' }, 429, { 'Retry-After': '60' });
     }
-    if (pathname === AUTHORIZE_PATH) return handleAuthorize(request, login);
-    if (pathname === CALLBACK_PATH) return handleCallback(request, login);
+
+    switch (pathname) {
+      case HOME_PATH:
+        return homePage(config, pickLanguage(request));
+      case PRIVACY_PATH:
+        return privacyPage(config, pickLanguage(request));
+      case LOGIN_PATH:
+        return handleLogin(request, deps);
+      case ACCOUNT_PATH:
+        return handleAccount(request, deps);
+      case AUTHORIZE_PATH:
+        return handleAuthorize(request, deps);
+      case CALLBACK_PATH:
+        return isWebLogin(request) ? finishWebLogin(request, deps) : handleCallback(request, deps);
+    }
 
     // Discovery, token, revocation and registration; 404 for anything else.
     return authorizationServer.fetch(request, env, ctx);

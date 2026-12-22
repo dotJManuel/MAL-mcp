@@ -6,7 +6,7 @@
 | 2    | App registrada en MyAnimeList y probada con su ID real desde un PC y desde Vercel. Cliente de la API: tiempos límite, reintentos, ritmo compartido, errores y caché solo de datos públicos | ✅     |
 | 3    | Lectura pública: `search_titles`, `get_title`, `get_anime_ranking`, `get_manga_ranking`, `get_seasonal_anime`                                                                              | ✅     |
 | 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList, tokens cifrados, renovación con bloqueo entre instancias y `get_my_profile`. Probado con una cuenta real                            | ✅     |
-| 5    | Página de cuenta, claves para otras apps y privacidad                                                                                                                                      |        |
+| 5    | Página de cuenta, claves con acceso propio a MyAnimeList, borrado de datos y privacidad                                                                                                    | ✅     |
 | 6    | Lista propia, sugerencias y cambios con confirmación                                                                                                                                       |        |
 | 7    | Pruebas en varios clientes y publicación                                                                                                                                                   |        |
 
@@ -26,7 +26,7 @@ Resumen de su [acuerdo de la API](https://myanimelist.net/static/apiagreement.ht
 - **Datos personales (3c):** no se pueden guardar ni procesar en el servidor los de sus usuarios, ni lo que publican. Aquí no se guardan listas, perfiles ni foros, y las respuestas con datos de una persona nunca van a la caché. Queda por aclarar con ellos si procesarlos de paso está permitido.
 - **Aviso (4b):** hay que notificarles al ponerlo a disposición de otras personas. Antes de eso, uso propio.
 - **Marca (3a xi, 17):** ni su nombre ni su logo en el nombre del producto. Solo para citar la fuente.
-- **Privacidad (4f):** la política se muestra y se acepta antes de empezar.
+- **Privacidad (4f):** la política se muestra y se acepta antes de empezar. Incluye un correo para avisar de abusos (4c).
 - **Uso comercial (3a xiv):** requiere permiso por escrito.
 - **Datos:** solo por la API, sin extraer nada de la web (4i).
 
