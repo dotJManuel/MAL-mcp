@@ -1,0 +1,44 @@
+# Hoja de ruta
+
+| Fase | Contenido                                                                                                                                                                    | Estado |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1    | Repositorio, TypeScript estricto, lint, tests, CI, `/mcp` sin estado, `/health`, protecciones de red y paquete para Vercel                                                   | ✅     |
+| 2    | App registrada en MyAnimeList y prueba con su ID real desde Vercel. Cliente de la API: tiempos límite, reintentos, límite compartido, errores y caché solo de datos públicos |        |
+| 3    | Lectura pública de anime y manga: buscar, fichas, rankings y temporadas                                                                                                      |        |
+| 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList y renovación de sus tokens con bloqueo entre instancias                                                                |        |
+| 5    | Página de cuenta, claves para otras apps y privacidad                                                                                                                        |        |
+| 6    | Lista propia, sugerencias y cambios con confirmación                                                                                                                         |        |
+| 7    | Pruebas en varios clientes y publicación                                                                                                                                     |        |
+
+## Reglas de diseño
+
+- Una herramienta por acción. Lectura y escritura nunca comparten herramienta.
+- Cada herramienta lleva `title`, `readOnlyHint`, `destructiveHint`, `idempotentHint` y `openWorldHint`.
+- Esquemas planos: sin `$ref` ni `oneOf`, `anyOf` o `allOf` en la raíz; con `enum`, límites y descripción en cada parámetro.
+- Las respuestas incluyen texto además de `structuredContent`, con IDs para las llamadas siguientes y aviso de paginación.
+- Las descripciones son neutrales respecto al cliente y nunca dan instrucciones al modelo.
+- El contenido de MyAnimeList son datos no confiables.
+
+## Condiciones de MyAnimeList
+
+Resumen de su [acuerdo de la API](https://myanimelist.net/static/apiagreement.html), consultado el 2026-12-21:
+
+- **Datos personales (3c):** no se pueden guardar ni procesar en el servidor los de sus usuarios, ni lo que publican. Aquí no se guardan listas, perfiles ni foros, y las respuestas con datos de una persona nunca van a la caché. Queda por aclarar con ellos si procesarlos de paso está permitido.
+- **Aviso (4b):** hay que notificarles al ponerlo a disposición de otras personas. Antes de eso, uso propio.
+- **Marca (3a xi, 17):** ni su nombre ni su logo en el nombre del producto. Solo para citar la fuente.
+- **Privacidad (4f):** la política se muestra y se acepta antes de empezar.
+- **Uso comercial (3a xiv):** requiere permiso por escrito.
+- **Datos:** solo por la API, sin extraer nada de la web (4i).
+
+## Su API
+
+De la [referencia](https://myanimelist.net/apiconfig/references/api/v2) y la [autorización](https://myanimelist.net/apiconfig/references/authorization), salvo lo indicado:
+
+- **Autenticación:** `X-MAL-CLIENT-ID` para datos públicos; OAuth para los de cada persona.
+- **PKCE:** solo admite el método `plain`.
+- **Permisos:** uno solo, `write:users`. La solo lectura la garantiza este servidor.
+- **Tokens:** el de acceso dura una hora según el texto, pero el ejemplo dice 28 días: hay que usar `expires_in`. El de renovación dura un mes. Renovar anula el de acceso anterior.
+- **Límite:** no publican ninguno; un exceso puede responder 403. La comunidad aconseja una petición por segundo.
+- **Borrar:** responde 404 si la entrada no existe, así que un reintento puede dar 404 tras haber funcionado.
+- **No ofrece:** personajes, equipo, favoritos, calendario de emisión ni perfiles ajenos.
+- **Desde Vercel:** responde igual que desde un PC, comprobado con credenciales falsas.

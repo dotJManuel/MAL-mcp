@@ -1,0 +1,8 @@
+# Vercel does not apply .gitignore, so only what the build needs is uploaded.
+/*
+!/src
+!/scripts
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/vercel.json
