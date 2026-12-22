@@ -8,7 +8,7 @@
 | 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList, tokens cifrados, renovación con bloqueo entre instancias y `get_my_profile`. Probado con una cuenta real                            | ✅     |
 | 5    | Página de cuenta, claves con acceso propio a MyAnimeList, borrado de datos y privacidad                                                                                                    | ✅     |
 | 6    | Lista propia, sugerencias y cambios con permiso opcional y confirmación                                                                                                                    | ✅     |
-| 7    | Pruebas en varios clientes y publicación                                                                                                                                                   |        |
+| 7    | Pruebas en varios clientes y publicación                                                                                                                                                   | ✅     |
 
 ## Reglas de diseño
 
@@ -58,3 +58,9 @@ Comprobado contra la API, porque no está documentado (2026-12-21):
 
 - **Claude Code 2.1:** muestra la confirmación, pero solo sus tres primeras líneas y cortadas al ancho de la ventana. Por eso el resumen ocupa tres: título, valores cortos y textos. Un comentario largo puede no verse entero.
 - **Claude Code sin interfaz (`claude -p`):** rechaza la confirmación, así que no puede hacer cambios.
+- **Servidor publicado** (2026-12-21): Claude, Gemini y Muse completan el login. Desde Claude se comprobaron las lecturas, con perfil y listas reales. Faltan por probar allí los cambios, y el uso de las herramientas desde Gemini y Muse.
+- **Consultas simultáneas:** con ocho a la vez, alguna puede recibir el aviso de límite y tiene que repetirse unos segundos después.
+
+## Pendiente
+
+- Avisar a MyAnimeList antes de abrirlo a otras personas: ver [DEPLOY.md](DEPLOY.md). Hasta entonces, `ALLOWED_USERS` solo admite la cuenta del autor.

@@ -18,13 +18,16 @@
     "test:watch": "vitest",
     "test:live": "vitest run --config vitest.live.config.ts",
     "build": "node scripts/build.mjs",
+    "deploy": "npm run check && npx vercel@69.7.0 deploy --prod",
+    "db:setup": "node --env-file=.env scripts/setup-database.mjs",
+    "check:deploy": "node scripts/check-deploy.mjs",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.5.0",
     "@hono/node-server": "2.1.13",
     "@modelcontextprotocol/server": "2.6.0",
-    "@upstash/redis": "1.41.1",
+    "@neondatabase/serverless": "1.2.2",
     "@vercel/functions": "4.0.7",
     "ipaddr.js": "2.5.0",
     "undici": "7.30.5",
@@ -32,6 +35,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "10.0.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "24.19.5",

@@ -1,5 +1,5 @@
 import { createApp, type App } from '../src/app.js';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, type Config } from '../src/config.js';
 import { createLogger } from '../src/infra/logger.js';
 import { createMemoryStore, type Store } from '../src/platform/store.js';
 
@@ -49,8 +49,17 @@ function start(): TestServer {
 export let server = start();
 
 /** Names of the records kept now in a space. */
-export const recordNames = (space: 'oauth' | 'account' | 'vault'): Promise<string[]> =>
-  server.store.listNames(space, '', '', 1000);
+export async function recordNames(space: 'oauth' | 'account' | 'vault'): Promise<string[]> {
+  return (await server.store.listRecords(space, '', '', 1000)).map(({ name }) => name);
+}
+
+/** Restarts with other settings, keeping the data. */
+export function reconfigure(change: Partial<Config>): void {
+  const { store, written } = server;
+  const waitUntil = (promise: Promise<unknown>) => void promise;
+  const app = createApp({ ...testConfig, ...change }, { store, waitUntil }, createLogger());
+  server = { app, store, written };
+}
 
 /** Starts over with an empty store, pace included. */
 export function resetServer(): void {

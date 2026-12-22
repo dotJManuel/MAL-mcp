@@ -20,6 +20,8 @@ export interface LoginDeps {
   readonly app: MalApp;
   readonly mal: MalGateway;
   readonly vault: TokenVault;
+  /** Whether this server is open to a MyAnimeList user. */
+  readonly accepts: (userId: string) => boolean;
   readonly logger: Logger;
 }
 
@@ -118,6 +120,11 @@ async function finishLogin(request: Request, deps: LoginDeps): Promise<Response>
   try {
     const tokens = await exchangeCode(app, code, data.verifier);
     const { userId } = await identify(mal, tokens);
+    if (!deps.accepts(userId)) {
+      logger.info('user_not_allowed');
+      headers.set('Location', authorizationErrorRedirect(authRequest, 'access_denied'));
+      return new Response(null, { status: 302, headers });
+    }
     session = await vault.create(userId, tokens);
   } catch (error) {
     logger.error('mal_login_failed', { message: errorMessage(error) });

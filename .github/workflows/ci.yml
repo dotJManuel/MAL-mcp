@@ -16,16 +16,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      redis:
-        image: redis:8-alpine
-      redis-http:
-        image: hiett/serverless-redis-http:0.0.10
-        env:
-          SRH_MODE: env
-          SRH_TOKEN: test
-          SRH_CONNECTION_STRING: redis://redis:6379
-        ports: ['8079:80']
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -37,8 +27,5 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-        env:
-          TEST_REDIS_URL: http://localhost:8079
-          TEST_REDIS_TOKEN: test
       - name: Bundle builds
         run: npm run build

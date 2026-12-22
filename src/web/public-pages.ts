@@ -12,6 +12,7 @@ const HOME = {
     account: 'Manage my connections',
     privacy: 'Privacy',
     unofficial: 'Unofficial service, not affiliated with MyAnimeList.',
+    restricted: 'This server is private: only the accounts on its list can sign in.',
   },
   es: {
     title: SERVER_TITLE,
@@ -21,6 +22,7 @@ const HOME = {
     account: 'Gestionar mis conexiones',
     privacy: 'Privacidad',
     unofficial: 'Servicio no oficial, sin relación con MyAnimeList.',
+    restricted: 'Este servidor es privado: solo pueden entrar las cuentas de su lista.',
   },
 };
 
@@ -31,6 +33,7 @@ export function homePage(config: Config, language: Language): Response {
     body: html`<h1>${t.title}</h1>
 <p>${t.intro}</p>
 <p>${t.connect} <code>${config.mcpUrl}</code></p>
+${config.allowedUsers ? html`<p class="note">${t.restricted}</p>` : ''}
 <p><a class="button primary" href="/account">${t.account}</a></p>
 <p class="note">${t.unofficial} <a href="/privacy">${t.privacy}</a></p>`,
     language,
@@ -79,7 +82,7 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         points: [
           'The apps you connect receive the data they ask for from your account, notes included, and handle it under their own privacy policies.',
           'MyAnimeList receives the requests this service makes, under its own policy.',
-          'Vercel hosts the service and processes your IP address to deliver it. Upstash stores the data listed above and, for up to a minute, the IP addresses that open the sign-in and account pages, to stop abuse.',
+          'Vercel hosts the service and processes your IP address to deliver it. Neon stores the data listed above and, for up to two days, the IP addresses that open the sign-in and account pages, to stop abuse.',
           'Technical logs record errors, without your username, lists, tokens or IP address.',
         ],
       },
@@ -88,9 +91,10 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         points: [
           'An app connection: until you disconnect it, or 30 days without use.',
           'An API key: until you revoke it or it expires, one year at most. It stops working after 30 days without use.',
-          'Encrypted tokens: deleted when you disconnect the app here or revoke the key. If an app signs out or a key expires on its own, nobody can decrypt them any more and they are deleted within 31 days.',
+          'Encrypted tokens: deleted when you disconnect the app here or revoke the key. If an app signs out or a key expires on its own, nobody can decrypt them any more and they are deleted within 32 days.',
           'A session on this site: one hour.',
-          'Public MyAnimeList data, such as titles and rankings, may be cached for up to an hour.',
+          'Public MyAnimeList data, such as titles and rankings, may be reused for up to an hour, and is deleted within two days.',
+          'The database keeps a history of its changes for up to 6 hours to recover from failures, so deleted data takes that long to disappear from it.',
         ],
       },
       {
@@ -137,7 +141,7 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         points: [
           'Las aplicaciones que conectas reciben los datos de tu cuenta que solicitan, incluidas tus notas, y los tratan según su propia política de privacidad.',
           'MyAnimeList recibe las peticiones que hace este servicio, según su propia política.',
-          'Vercel aloja el servicio y procesa tu dirección IP para prestarlo. Upstash guarda los datos descritos arriba y, durante un minuto como máximo, las direcciones IP que abren las páginas de inicio de sesión y de cuenta, para frenar abusos.',
+          'Vercel aloja el servicio y procesa tu dirección IP para prestarlo. Neon guarda los datos descritos arriba y, durante dos días como máximo, las direcciones IP que abren las páginas de inicio de sesión y de cuenta, para frenar abusos.',
           'Los registros técnicos anotan errores, sin tu nombre de usuario, listas, tokens ni dirección IP.',
         ],
       },
@@ -146,9 +150,10 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         points: [
           'Una aplicación conectada: hasta que la desconectas, o 30 días sin uso.',
           'Una API key: hasta que la revocas o caduca, un año como máximo. Deja de funcionar tras 30 días sin uso.',
-          'Los tokens cifrados: se borran al desconectar aquí la aplicación o revocar la clave. Si una aplicación cierra la sesión o una clave caduca por su cuenta, nadie puede descifrarlos ya y se borran en 31 días como máximo.',
+          'Los tokens cifrados: se borran al desconectar aquí la aplicación o revocar la clave. Si una aplicación cierra la sesión o una clave caduca por su cuenta, nadie puede descifrarlos ya y se borran en 32 días como máximo.',
           'Una sesión en esta web: una hora.',
-          'Los datos públicos de MyAnimeList, como fichas y rankings, pueden quedar en caché hasta una hora.',
+          'Los datos públicos de MyAnimeList, como fichas y rankings, pueden reutilizarse hasta una hora, y se borran en dos días como máximo.',
+          'La base de datos guarda hasta 6 horas de historial de cambios para recuperarse de fallos, así que lo borrado tarda ese tiempo en desaparecer de él.',
         ],
       },
       {

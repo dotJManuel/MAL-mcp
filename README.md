@@ -114,13 +114,14 @@ Para probarlo, `npx @modelcontextprotocol/inspector` con _Streamable HTTP_ y
 [MyAnimeList](https://myanimelist.net/apiconfig), cuya _App Redirect URL_ debe ser
 `PUBLIC_URL` seguida de `/callback`.
 
-Un servidor público necesita además `KV_REST_API_URL` y `KV_REST_API_TOKEN` (Upstash Redis),
-`CRON_SECRET`, que protege la limpieza diaria, y `CONTACT_EMAIL`, el correo público para dudas
-y avisos de abuso. En local, sin ellas, los datos viven en
+Un servidor público necesita además `DATABASE_URL` (Postgres, en Neon),
+`CRON_SECRET`, que protege la limpieza diaria, `CONTACT_EMAIL`, el correo público para dudas
+y avisos de abuso, y `ALLOWED_USERS`: los ID de MyAnimeList que pueden entrar, o `everyone`.
+La publicación se explica en [docs/DEPLOY.md](docs/DEPLOY.md). En local, sin ellas, los datos viven en
 memoria y se pierden al reiniciar.
 
-Los tests del almacén se ejecutan también contra una base real si existen `TEST_REDIS_URL` y
-`TEST_REDIS_TOKEN`; si no, esa parte se omite.
+Los tests del almacén se ejecutan también contra una base real si existe `NEON_DATABASE_URL`; si
+no, solo contra un Postgres que corre dentro de los propios tests.
 
 Si la configuración no es válida, el servidor responde 500 a todo: nunca arranca con valores
 permisivos.

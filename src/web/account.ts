@@ -70,6 +70,7 @@ export interface AccountDeps {
   readonly app: MalApp;
   readonly mal: MalGateway;
   readonly vault: TokenVault;
+  readonly accepts: (userId: string) => boolean;
   readonly logger: Logger;
   readonly sessions: WebSessionStore;
   readonly apiKeys: ApiKeyStore;
@@ -137,6 +138,10 @@ export async function finishWebLogin(request: Request, deps: AccountDeps): Promi
   } catch (error) {
     deps.logger.error('web_login_failed', { message: errorMessage(error) });
     return fail('MyAnimeList did not complete the sign-in.', 502);
+  }
+  if (!deps.accepts(identity.userId)) {
+    deps.logger.info('user_not_allowed');
+    return fail('This is a private server, and this account is not on its list.', 403);
   }
   if (newKey && session) {
     // Otherwise the key would open an account that this page does not show.

@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- `ALLOWED_USERS` limita quién puede entrar, y es obligatoria en un servidor público.
+- Los datos se guardan en Postgres (Neon), en lugar de Redis.
+- Guía de publicación y comprobación externa con `npm run check:deploy`.
 - Lista propia y sugerencias: `get_my_list`, `get_my_list_entry` y `get_my_anime_suggestions`.
 - Cambios en la lista con `save_my_list_entry` y `delete_my_list_entry`: con permiso opcional por
   conexión o clave, y confirmación de cada uno.

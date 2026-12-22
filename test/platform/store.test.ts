@@ -1,14 +1,18 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createRedisStore } from '../../src/platform/redis-store.js';
+import { createNeonQuery, createPostgresStore } from '../../src/platform/postgres-store.js';
 import { createKeyValue, createMemoryStore, type Store } from '../../src/platform/store.js';
+import { startPostgres } from './postgres.js';
 
-const { TEST_REDIS_URL: url, TEST_REDIS_TOKEN: token } = process.env;
+const { NEON_DATABASE_URL: url } = process.env;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const inSeconds = (seconds: number) => Math.floor(Date.now() / 1000) + seconds;
 
-function contract(createStore: () => Store) {
-  const store = createStore();
+function contract(createStore: () => Store | Promise<Store>) {
+  let store: Store;
+  beforeAll(async () => {
+    store = await createStore();
+  });
   // Fresh names, so that a shared database can be used again and again.
   const run = crypto.randomUUID();
   const key = (name: string) => `test:${run}:${name}`;
@@ -68,21 +72,39 @@ function contract(createStore: () => Store) {
     expect((await kv.list()).keys).toHaveLength(6);
   });
 
-  it('leaves expired records out of lists, even across a whole page', async () => {
+  it('leaves expired records out of lists, and removes them', async () => {
     const kv = space('expiry');
     await kv.put('a:1', 'x', { expirationTtl: 1 });
     await kv.put('a:2', 'x', { expiration: inSeconds(1) });
     await kv.put('a:3', 'x', { expiration: inSeconds(60) });
     await pause(2100);
-    const page = await kv.list({ prefix: 'a:', limit: 2 });
-    expect(page.keys).toEqual([]);
-    expect(page.list_complete).toBe(false);
-    expect((await kv.list({ prefix: 'a:' })).keys).toEqual([{ name: 'a:3' }]);
-    expect(await store.listNames(`test-${run}-expiry`, 'a:', '', 10)).toEqual(['a:3']);
+    expect((await kv.list({ prefix: 'a:', limit: 2 })).keys).toEqual([{ name: 'a:3' }]);
+    expect(await kv.get('a:1')).toBeNull();
+    await store.removeExpired();
+    expect(await kv.get('a:3')).toBe('x');
+  });
+
+  it('brings expired names back to life, and tells odd names apart', async () => {
+    const kv = space('odd');
+    await kv.put('gone', 'old', { expiration: inSeconds(-5) });
+    await kv.put('gone', 'new');
+    expect(await kv.get('gone')).toBe('new');
+    await store.write(key('lock'), 'old', 0);
+    expect(await store.compareAndSet(key('lock'), 'old', 'x', 60)).toBe(false);
+    expect(await store.compareAndSet(key('lock'), null, 'x', 60)).toBe(true);
+    // Neither wildcards nor case may match someone else's records.
+    for (const name of ['1_:a', '12:a', 'Z', 'a']) await kv.put(name, 'x');
+    expect((await kv.list({ prefix: '1_:' })).keys).toEqual([{ name: '1_:a' }]);
+    expect((await kv.list({ cursor: '2' })).keys.map(({ name }) => name)).toEqual([
+      'Z',
+      'a',
+      'gone',
+    ]);
+    expect(await kv.get('a\0b')).toBeNull();
   });
 
   afterAll(async () => {
-    for (const name of ['records', 'list', 'expiry']) {
+    for (const name of ['records', 'list', 'expiry', 'odd']) {
       const kv = space(name);
       for (const record of (await kv.list()).keys) await kv.delete(record.name);
     }
@@ -93,7 +115,23 @@ describe('store in memory', () => {
   contract(createMemoryStore);
 });
 
-// Needs a real database: see "Desarrollo" in the README.
-describe.skipIf(!url || !token)('store in Redis', () => {
-  contract(() => createRedisStore({ url: url ?? '', token: token ?? '' }));
+describe('store in Postgres', () => {
+  contract(async () => createPostgresStore(await startPostgres()));
+
+  it('deletes expired rows for good', async () => {
+    const query = await startPostgres();
+    const store = createPostgresStore(query);
+    await store.write('flood:ip', '1', 0);
+    await store.write('kept', '1', 60);
+    await store.putRecord('s', 'old', 'x', inSeconds(-1));
+    await store.putRecord('s', 'forever', 'x');
+    await store.removeExpired();
+    expect(await query('select key from entries', [])).toEqual([{ key: 'kept' }]);
+    expect(await query('select name from records', [])).toEqual([{ name: 'forever' }]);
+  });
+});
+
+// Needs a real database: see "Configuración" in the README.
+describe.skipIf(!url)('store in Neon', () => {
+  contract(() => createPostgresStore(createNeonQuery(url ?? '')));
 });

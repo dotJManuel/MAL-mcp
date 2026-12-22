@@ -10,8 +10,8 @@ const valid = {
   MAL_CLIENT_SECRET: 'a'.repeat(64),
   CRON_SECRET: 'long-enough-secret',
   CONTACT_EMAIL: 'hello@example.com',
-  KV_REST_API_URL: 'https://redis.example.com',
-  KV_REST_API_TOKEN: 'redis-token',
+  ALLOWED_USERS: '7, 12',
+  DATABASE_URL: 'postgresql://user:pass@db.example.com/main',
 };
 
 describe('loadConfig', () => {
@@ -24,12 +24,13 @@ describe('loadConfig', () => {
       serverVersion: '1.2.3',
       cronSecret: 'long-enough-secret',
       contactEmail: 'hello@example.com',
+      allowedUsers: new Set(['7', '12']),
       malApp: {
         clientId: '0123456789abcdef0123456789abcdef',
         clientSecret: 'a'.repeat(64),
         redirectUri: 'https://tracker.example.com/callback',
       },
-      redis: { url: 'https://redis.example.com', token: 'redis-token' },
+      databaseUrl: 'postgresql://user:pass@db.example.com/main',
     });
   });
 
@@ -51,13 +52,20 @@ describe('loadConfig', () => {
     ['MAL_CLIENT_SECRET', 'too-short'],
     ['CRON_SECRET', undefined],
     ['CRON_SECRET', 'short'],
+    ['ALLOWED_USERS', undefined],
+    ['ALLOWED_USERS', ''],
+    ['ALLOWED_USERS', '7,'],
+    ['ALLOWED_USERS', 'alice'],
     ['CONTACT_EMAIL', undefined],
     ['CONTACT_EMAIL', 'not-an-email'],
-    ['KV_REST_API_URL', undefined],
-    ['KV_REST_API_URL', 'http://redis.example.com'],
-    ['KV_REST_API_TOKEN', undefined],
+    ['DATABASE_URL', undefined],
+    ['DATABASE_URL', 'https://db.example.com/main'],
   ])('fails closed on %s=%j', (key, value) => {
     expect(() => loadConfig({ ...valid, [key]: value })).toThrow(ConfigError);
+  });
+
+  it('is open to everyone only when told so', () => {
+    expect(loadConfig({ ...valid, ALLOWED_USERS: 'everyone' }).allowedUsers).toBeUndefined();
   });
 
   it('rejects missing variables', () => {

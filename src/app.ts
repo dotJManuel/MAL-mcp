@@ -12,7 +12,7 @@ import { handleAuthorize, handleCallback, type LoginDeps } from './auth/login.js
 import { createAuthorizationServer, revokeConnection, type AuthEnv } from './auth/oauth.js';
 import { READ_SCOPE, WRITE_SCOPE } from './auth/scopes.js';
 import { sessionSchema, type Session } from './auth/session.js';
-import { createTokenVault, createVaultRecords } from './auth/token-vault.js';
+import { createTokenVault } from './auth/token-vault.js';
 import { cleanUp } from './cleanup.js';
 import type { Config } from './config.js';
 import { insecureRequestResponse } from './infra/https.js';
@@ -74,6 +74,8 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
   const vault = createTokenVault(store, config.malApp, logger);
   const authorizationServer = createAuthorizationServer(config, vault, logger);
 
+  const accepts = (userId: string) => config.allowedUsers?.has(userId) ?? true;
+
   const mcp = new OAuthResourceServer<AuthEnv, Session>({
     resourceMetadata: {
       resource: config.mcpUrl,
@@ -84,21 +86,22 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
     validateToken: (requestEnv) => async (resource, token) => {
       if (apiKeys.recognizes(token)) {
         const key = await apiKeys.open(token);
-        return (
-          key && {
-            props: sessionSchema.parse(key.data),
-            audience: resource,
-            expiresAt: key.expiresAt,
-            scope: key.data.allowChanges ? [READ_SCOPE, WRITE_SCOPE] : [READ_SCOPE],
-            userId: key.userId,
-            clientId: 'api-key',
-          }
-        );
+        if (!key || !accepts(key.userId)) return null;
+        return {
+          props: sessionSchema.parse(key.data),
+          audience: resource,
+          expiresAt: key.expiresAt,
+          scope: key.data.allowChanges ? [READ_SCOPE, WRITE_SCOPE] : [READ_SCOPE],
+          userId: key.userId,
+          clientId: 'api-key',
+        };
       }
       const valid = await authorizationServer.validateToken(resource, token, requestEnv);
       // A session this version cannot read gets a 401, so the user signs in again.
       const session = sessionSchema.safeParse(valid?.props);
-      return valid && session.success ? { ...valid, props: session.data } : null;
+      return valid && session.success && accepts(session.data.userId)
+        ? { ...valid, props: session.data }
+        : null;
     },
     handler: {
       fetch(request, requestEnv, ctx) {
@@ -149,6 +152,7 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
     app: config.malApp,
     mal: gateway,
     vault,
+    accepts,
     sessions: createWebSessionStore(accountData),
     apiKeys,
     publicUrl: config.publicUrl,
@@ -170,7 +174,7 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
       return json({ error: 'unauthorized' }, 401);
     }
     const done = await cleanUp({
-      spaces: [oauthData, accountData, createVaultRecords(store)],
+      store,
       purge: (cursor) =>
         authorizationServer.purgeExpiredData(env, cursor === undefined ? {} : { cursor }),
       deadline: Date.now() + CLEANUP_MS,

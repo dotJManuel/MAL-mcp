@@ -1,6 +1,5 @@
 import * as z from 'zod/v4';
 
-import type { RedisCredentials } from './platform/redis-store.js';
 import { CALLBACK_PATH, MCP_PATH } from './routes.js';
 
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -25,16 +24,25 @@ const publicOrigin = z.url().transform((value, ctx) => {
   return url;
 });
 
+/** `everyone`, or the numeric MyAnimeList IDs of those who may sign in. */
+const allowedUsers = z.union([
+  z.literal('everyone').transform(() => undefined),
+  z
+    .string()
+    .regex(/^\d+(\s*,\s*\d+)*$/, 'must be "everyone" or MyAnimeList user IDs')
+    .transform((ids): ReadonlySet<string> => new Set(ids.split(',').map((id) => id.trim()))),
+]);
+
 const ConfigSchema = z.object({
   PUBLIC_URL: publicOrigin,
   ALLOWED_ORIGINS: hostnameList.default([]),
   SERVER_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/, 'SERVER_VERSION must be semver'),
   CONTACT_EMAIL: z.union([z.literal(''), z.email()]).default(''),
+  ALLOWED_USERS: allowedUsers.optional(),
   MAL_CLIENT_ID: z.string().regex(/^[0-9a-f]{32}$/, 'MAL_CLIENT_ID must be 32 hex digits'),
   MAL_CLIENT_SECRET: z.string().regex(/^[0-9a-z]{64}$/i, 'MAL_CLIENT_SECRET must be 64 characters'),
-  // The names Vercel gives them when an Upstash database is connected.
-  KV_REST_API_URL: z.url({ protocol: /^https$/ }).optional(),
-  KV_REST_API_TOKEN: z.string().min(1).optional(),
+  // The name Vercel gives it when a Neon database is connected.
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
   CRON_SECRET: z.string().min(16).optional(),
 });
 
@@ -48,10 +56,12 @@ export interface Config {
   /** Browser origin hostnames accepted on /mcp. Requests without Origin always pass. */
   readonly allowedOrigins: readonly string[];
   readonly serverVersion: string;
-  /** Absent only in local development, which then keeps data in memory. */
   /** Shown in the privacy policy, to ask questions and to report abuse. */
   readonly contactEmail: string;
-  readonly redis: RedisCredentials | undefined;
+  /** MyAnimeList user IDs. Undefined lets anyone sign in. */
+  readonly allowedUsers: ReadonlySet<string> | undefined;
+  /** Absent only in local development, which then keeps data in memory. */
+  readonly databaseUrl: string | undefined;
   /** Proves that a clean-up request comes from the scheduler. */
   readonly cronSecret: string | undefined;
   /** Identifies this server to MyAnimeList. */
@@ -76,13 +86,13 @@ export function loadConfig(env: Record<string, unknown>): Config {
     throw new ConfigError(`Invalid configuration: ${z.prettifyError(parsed.error)}`);
   }
   const { PUBLIC_URL: publicUrl, ...data } = parsed.data;
-  const { KV_REST_API_URL: url, KV_REST_API_TOKEN: token } = data;
-  const redis = url !== undefined && token !== undefined ? { url, token } : undefined;
   if (publicUrl.protocol === 'https:') {
     const missing = [
       data.CONTACT_EMAIL === '' && 'CONTACT_EMAIL',
-      !redis && 'KV_REST_API_URL and KV_REST_API_TOKEN',
+      data.DATABASE_URL === undefined && 'DATABASE_URL',
       data.CRON_SECRET === undefined && 'CRON_SECRET',
+      // Never open to everyone by omission.
+      env['ALLOWED_USERS'] === undefined && 'ALLOWED_USERS',
     ].filter((name) => name !== false);
     if (missing.length > 0) {
       throw new ConfigError(`Invalid configuration: a public server needs ${missing.join(', ')}`);
@@ -95,7 +105,8 @@ export function loadConfig(env: Record<string, unknown>): Config {
     allowedOrigins: data.ALLOWED_ORIGINS,
     serverVersion: data.SERVER_VERSION,
     contactEmail: data.CONTACT_EMAIL,
-    redis,
+    allowedUsers: data.ALLOWED_USERS,
+    databaseUrl: data.DATABASE_URL,
     cronSecret: data.CRON_SECRET,
     malApp: {
       clientId: data.MAL_CLIENT_ID,
