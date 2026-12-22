@@ -4,7 +4,7 @@
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
 | 1    | Repositorio, TypeScript estricto, lint, tests, CI, `/mcp` sin estado, `/health`, protecciones de red y paquete para Vercel                                                                 | ✅     |
 | 2    | App registrada en MyAnimeList y probada con su ID real desde un PC y desde Vercel. Cliente de la API: tiempos límite, reintentos, ritmo compartido, errores y caché solo de datos públicos | ✅     |
-| 3    | Lectura pública de anime y manga: buscar, fichas, rankings y temporadas                                                                                                                    |        |
+| 3    | Lectura pública: `search_titles`, `get_title`, `get_anime_ranking`, `get_manga_ranking`, `get_seasonal_anime`                                                                              | ✅     |
 | 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList y renovación de sus tokens con bloqueo entre instancias                                                                              |        |
 | 5    | Página de cuenta, claves para otras apps y privacidad                                                                                                                                      |        |
 | 6    | Lista propia, sugerencias y cambios con confirmación                                                                                                                                       |        |
@@ -42,3 +42,12 @@ De la [referencia](https://myanimelist.net/apiconfig/references/api/v2) y la [au
 - **Borrar:** responde 404 si la entrada no existe, así que un reintento puede dar 404 tras haber funcionado.
 - **No ofrece:** personajes, equipo, favoritos, calendario de emisión ni perfiles ajenos.
 - **Desde Vercel:** responde igual que desde un PC, comprobado con un ID real desde la región `iad1` el 2026-12-21.
+
+Comprobado contra la API, porque no está documentado (2026-12-21):
+
+- **Búsqueda:** `q` admite de 3 a 64 caracteres; fuera de eso responde 400 `invalid q`. No tiene filtros ni orden.
+- **Relaciones:** solo enlaza títulos del mismo tipo. `related_manga` de un anime y `related_anime` de un manga llegan siempre vacíos.
+- **Temporadas:** incluyen series que empezaron antes y seguían en emisión. Las que aún no tienen títulos responden 404.
+- **Contenido adulto:** se omite de las listas salvo con `nsfw=true`, pero sí aparece al pedir la ficha.
+- **Valores desconocidos:** el campo falta, o llega como 0 o texto vacío.
+- **Paginación:** pasado el final responde 200 con una lista vacía.

@@ -1,6 +1,10 @@
+import { waitUntil } from '@vercel/functions';
+
 import { createApp, type App } from './app.js';
 import { loadConfig } from './config.js';
 import { createLogger, errorMessage } from './infra/logger.js';
+import { createRedisStore } from './platform/redis-store.js';
+import { createMemoryStore } from './platform/store.js';
 
 declare const SERVER_VERSION: string;
 
@@ -10,7 +14,11 @@ const logger = createLogger();
 let app: App | undefined;
 
 function getApp(): App {
-  app ??= createApp(loadConfig({ ...process.env, SERVER_VERSION }), logger);
+  if (app === undefined) {
+    const config = loadConfig({ ...process.env, SERVER_VERSION });
+    const store = config.redis ? createRedisStore(config.redis) : createMemoryStore();
+    app = createApp(config, { store, waitUntil }, logger);
+  }
   return app;
 }
 

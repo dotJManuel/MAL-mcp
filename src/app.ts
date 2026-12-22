@@ -9,14 +9,19 @@ import { insecureRequestResponse } from './infra/https.js';
 import { errorMessage, type Logger } from './infra/logger.js';
 import { HEALTH_PATH, MCP_PATH } from './routes.js';
 import { createServer } from './server.js';
+import { createGateway, type Platform, type Services } from './services.js';
 
 export interface App {
   fetch(request: Request): Promise<Response>;
 }
 
 /** The whole server, whatever host it runs on. */
-export function createApp(config: Config, logger: Logger): App {
-  const mcp = createMcpHandler(() => createServer(config), {
+export function createApp(config: Config, platform: Platform, logger: Logger): App {
+  // Nobody signs in yet, so everyone shares one place in the queue. Tools can
+  // only read public data, which never uses the token.
+  const mal = createGateway(platform, config, logger).forUser({ id: 'public', accessToken: '' });
+  const services: Services = { mal, logger };
+  const mcp = createMcpHandler(() => createServer(config, services), {
     // Serve both 2026-07-28 clients and 2025-era clients (stateless).
     legacy: 'stateless',
     onerror: (error) => {

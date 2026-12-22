@@ -1,6 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server';
 
 import type { Config } from './config.js';
+import type { Services } from './services.js';
+import { registerTools } from './tools/index.js';
 
 export const SERVER_NAME = 'anime-tracker-mcp';
 
@@ -18,9 +20,8 @@ export const SERVER_INSTRUCTIONS = [
  * Builds a fresh server instance. Called once per HTTP request by the
  * stateless handler, so it must be cheap and hold no state.
  */
-export function createServer(config: Config): McpServer {
-  // Tools are registered in later phases (see docs/ROADMAP.md).
-  return new McpServer(
+export function createServer(config: Config, services: Services): McpServer {
+  const server = new McpServer(
     {
       name: SERVER_NAME,
       // MyAnimeList's licence forbids its name in the names of other products.
@@ -33,4 +34,8 @@ export function createServer(config: Config): McpServer {
       capabilities: { tools: { listChanged: false } },
     },
   );
+
+  registerTools(server, services);
+
+  return server;
 }

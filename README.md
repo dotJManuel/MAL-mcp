@@ -4,12 +4,26 @@ Servidor MCP remoto para la API de [MyAnimeList](https://myanimelist.net). Cada 
 inicia sesión con su propia cuenta y lo usa desde cualquier cliente MCP compatible (Claude,
 Gemini CLI, VS Code, Cursor…). No es oficial ni está asociado a MyAnimeList.
 
-> Estado: **fase 2**, la conexión con la API. El servidor responde al protocolo MCP pero aún no expone
-> herramientas ni está publicado. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+> Estado: **fase 3**, la lectura de datos públicos. Aún no hay login ni está publicado: hasta que lo
+> haya, cualquiera que llegue al servidor puede usarlo. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Proyecto independiente: no comparte código, infraestructura ni credenciales con
 `anilist-mcp`, la extensión AniHub ni la app web. La carpeta se llama `mal-mcp`, pero el
 nombre público no lleva la marca porque la licencia de MyAnimeList lo prohíbe.
+
+## Herramientas
+
+Todas son de solo lectura y usan datos públicos.
+
+| Herramienta          | Qué hace                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `search_titles`      | Busca anime o manga por título (de 3 a 64 caracteres)                                          |
+| `get_title`          | Ficha de un título: sinopsis, nota, fechas, estudios o autores, relacionados y recomendaciones |
+| `get_anime_ranking`  | Mejor valorados, más populares, favoritos, en emisión, próximos o por formato                  |
+| `get_manga_ranking`  | Lo mismo para manga, novelas, manhwa y manhua                                                  |
+| `get_seasonal_anime` | Anime de una temporada; sin indicarla, la actual                                               |
+
+El contenido adulto se oculta salvo que se pida con `include_adult`.
 
 ## Stack
 

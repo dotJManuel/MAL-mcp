@@ -28,7 +28,7 @@ describe('MCP endpoint', () => {
     expect(client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
 
     const { tools } = await client.listTools();
-    expect(tools).toEqual([]);
+    expect(tools).toHaveLength(5);
   });
 
   it('serves older 2025-06-18 clients through the stateless legacy path', async () => {
