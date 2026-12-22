@@ -11,7 +11,7 @@ import { identify } from './identity.js';
 import { buildAuthorizeUrl, createVerifier, exchangeCode, type MalApp } from './mal-oauth.js';
 import { consentPage } from './pages.js';
 import { isAllowedRedirect, isAppRedirect } from './redirects.js';
-import { OFFLINE_SCOPE, READ_SCOPE } from './scopes.js';
+import { OFFLINE_SCOPE, READ_SCOPE, WRITE_SCOPE } from './scopes.js';
 import type { GrantMetadata, Session } from './session.js';
 import type { TokenVault } from './token-vault.js';
 
@@ -30,6 +30,7 @@ type ClientLabel = Required<Pick<GrantMetadata, 'clientName' | 'destination'>>;
 interface PendingLogin {
   readonly label: ClientLabel;
   readonly verifier: string;
+  readonly allowChanges: boolean;
 }
 
 /**
@@ -62,7 +63,12 @@ async function showConsent(request: Request, { oauth }: LoginDeps): Promise<Resp
   }
   const client = await oauth.describeConsent(authRequest);
   const consent = await oauth.beginConsent(authRequest);
-  return consentPage(client, consent.handle, pickLanguage(request), consent.headers);
+  return consentPage(
+    client,
+    { handle: consent.handle, asksForChanges: authRequest.scope.includes(WRITE_SCOPE) },
+    pickLanguage(request),
+    consent.headers,
+  );
 }
 
 async function decideConsent(request: Request, { oauth, app }: LoginDeps): Promise<Response> {
@@ -86,7 +92,11 @@ async function decideConsent(request: Request, { oauth, app }: LoginDeps): Promi
   };
   const verifier = createVerifier();
   const upstream = await oauth.beginUpstream(approved.request, {
-    data: { label, verifier } satisfies PendingLogin,
+    data: {
+      label,
+      verifier,
+      allowChanges: form.get('allow_changes') === 'yes',
+    } satisfies PendingLogin,
     headers: approved.headers,
   });
   upstream.headers.set('Location', buildAuthorizeUrl(app, upstream.state, verifier));
@@ -119,8 +129,13 @@ async function finishLogin(request: Request, deps: LoginDeps): Promise<Response>
     request: authRequest,
     userId: session.userId,
     metadata: { ...data.label, connectionId: session.connectionId } satisfies GrantMetadata,
-    // Read is the baseline, whatever the client asked for.
-    scope: [READ_SCOPE, ...(authRequest.scope.includes(OFFLINE_SCOPE) ? [OFFLINE_SCOPE] : [])],
+    // Read is the baseline, whatever the client asked for. Changes depend only
+    // on the user: many clients never ask for more than they were first offered.
+    scope: [
+      READ_SCOPE,
+      ...(data.allowChanges ? [WRITE_SCOPE] : []),
+      ...(authRequest.scope.includes(OFFLINE_SCOPE) ? [OFFLINE_SCOPE] : []),
+    ],
     props: session,
   });
   headers.set('Location', redirectTo);

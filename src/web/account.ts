@@ -11,6 +11,7 @@ import {
   type MalTokens,
 } from '../auth/mal-oauth.js';
 import { listConnections } from '../auth/oauth.js';
+import { WRITE_SCOPE } from '../auth/scopes.js';
 import { grantMetadataSchema } from '../auth/session.js';
 import type { TokenVault, VaultEntry } from '../auth/token-vault.js';
 import { errorMessage, type Logger } from '../infra/logger.js';
@@ -50,6 +51,7 @@ export function createWebSessionStore(records: KeyValue): WebSessionStore {
 
 const newKeySchema = z.object({
   name: z.string().trim().min(1).max(KEY_NAME_MAX),
+  allow_changes: z.literal('yes').optional(),
   days: z.coerce.number().refine((days) => KEY_LIFETIMES_DAYS.some((allowed) => allowed === days)),
 });
 type NewKey = z.output<typeof newKeySchema>;
@@ -231,7 +233,7 @@ async function createKey(
   request: Request,
   session: OpenSession,
   deps: AccountDeps,
-  { name, days }: NewKey,
+  { name, days, allow_changes: choice }: NewKey,
   tokens: MalTokens,
   cookies: readonly string[],
 ): Promise<Response> {
@@ -240,13 +242,20 @@ async function createKey(
   if (await hasMaximumKeys(deps, userId)) {
     return show(request, session, deps, { notice: 'key_limit' }, cookies);
   }
-  const data = await deps.vault.create(userId, tokens);
+  const connection = await deps.vault.create(userId, tokens);
+  const allowChanges = choice === 'yes';
   const createdAt = now();
   const expiresAt = createdAt + days * DAY_SECONDS;
   const { secret } = await deps.apiKeys.issue({
     userId,
-    data,
-    metadata: { name, createdAt, expiresAt, connectionId: data.connectionId },
+    data: { ...connection, allowChanges },
+    metadata: {
+      name,
+      createdAt,
+      expiresAt,
+      allowChanges,
+      connectionId: connection.connectionId,
+    },
     expiresAt,
   });
   deps.logger.info('api_key_created', { expiresAt });
@@ -296,18 +305,25 @@ async function show(
     userName: readName(request),
     mcpUrl,
     connections: grants
-      .map(({ id, metadata, createdAt }) => {
+      .map(({ id, metadata, createdAt, scope }) => {
         const label = grantMetadataSchema.safeParse(metadata).data;
-        return { id, name: label?.clientName, destination: label?.destination, createdAt };
+        return {
+          id,
+          name: label?.clientName,
+          destination: label?.destination,
+          createdAt,
+          allowChanges: scope.includes(WRITE_SCOPE),
+        };
       })
       .sort((a, b) => b.createdAt - a.createdAt),
     keys: await Promise.all(
       keys
         .sort((a, b) => b.metadata.createdAt - a.metadata.createdAt)
-        .map(async ({ id, metadata: { name, expiresAt, connectionId } }) => ({
+        .map(async ({ id, metadata: { name, expiresAt, allowChanges, connectionId } }) => ({
           id,
           name,
           expiresAt,
+          allowChanges,
           works: await vault.has({ userId, connectionId }),
         })),
     ),

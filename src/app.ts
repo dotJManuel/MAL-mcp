@@ -10,7 +10,7 @@ import {
 import { createApiKeyStore } from './auth/api-keys.js';
 import { handleAuthorize, handleCallback, type LoginDeps } from './auth/login.js';
 import { createAuthorizationServer, revokeConnection, type AuthEnv } from './auth/oauth.js';
-import { READ_SCOPE } from './auth/scopes.js';
+import { READ_SCOPE, WRITE_SCOPE } from './auth/scopes.js';
 import { sessionSchema, type Session } from './auth/session.js';
 import { createTokenVault, createVaultRecords } from './auth/token-vault.js';
 import { cleanUp } from './cleanup.js';
@@ -33,6 +33,7 @@ import {
 } from './routes.js';
 import { createServer, SERVER_TITLE } from './server.js';
 import { createGateway, type Platform, type Services } from './services.js';
+import { createConfirmations } from './tools/confirmation.js';
 import {
   createWebSessionStore,
   finishWebLogin,
@@ -85,10 +86,10 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
         const key = await apiKeys.open(token);
         return (
           key && {
-            props: key.data,
+            props: sessionSchema.parse(key.data),
             audience: resource,
             expiresAt: key.expiresAt,
-            scope: [READ_SCOPE],
+            scope: key.data.allowChanges ? [READ_SCOPE, WRITE_SCOPE] : [READ_SCOPE],
             userId: key.userId,
             clientId: 'api-key',
           }
@@ -111,6 +112,9 @@ export function createApp(config: Config, platform: Platform, logger: Logger): A
             id: session.userId,
             getAccessToken: (rejected) => vault.getAccessToken(session, rejected),
           }),
+          confirmations: createConfirmations(session.vaultKey),
+          // An app can ask for more permissions; a key is what it is.
+          offersChanges: !apiKeys.recognizes(auth.token) || auth.scope.includes(WRITE_SCOPE),
           disconnect: async () => {
             const key = await apiKeys.open(auth.token);
             if (key) return revokeApiKey({ apiKeys, vault }, session, key.id);

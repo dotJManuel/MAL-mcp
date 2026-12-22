@@ -69,7 +69,7 @@ export function registerReadTool<I extends z.ZodObject, O extends z.ZodObject>(
 }
 
 /** Explains the failure and the way out. Never exposes unexpected internals. */
-async function toErrorResult(
+export async function toErrorResult(
   error: unknown,
   tool: string,
   notFoundHint: string,
@@ -103,6 +103,8 @@ async function toErrorResult(
   logger.error('tool_failed', { tool, message: errorMessage(error) });
   return fail('Unexpected server error.');
 }
+
+export const idSchema = z.number().int().min(1).max(2_147_483_647);
 
 export const pageInput = {
   page: z.number().int().min(1).max(1000).default(1).describe('Page number, from 1.'),

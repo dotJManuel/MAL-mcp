@@ -32,6 +32,8 @@ export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
   const verifiers: (string | null)[] = [];
   const pages = new Map<string, () => Response>();
   const requests: Request[] = [];
+  /** Whose list each change was made on. */
+  const changes: string[] = [];
   let renewals = 0;
   let outage = false;
 
@@ -83,9 +85,16 @@ export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
           : refuse('invalid_request', 400);
       }
 
-      if (request.url.startsWith('https://api.myanimelist.net/v2/users/@me')) {
+      if (request.url.startsWith('https://api.myanimelist.net/v2/')) {
         const signIn = owner(request.headers.get('authorization')?.replace('Bearer ', ''));
         const name = signIns[signIn ?? -1]?.name;
+        if (name !== undefined && request.url.includes('/v2/anime/1')) {
+          if (request.method === 'GET') {
+            return Response.json({ id: 1, title: 'Bebop', my_list_status: { status: 'watching' } });
+          }
+          changes.push(name);
+          return Response.json([]);
+        }
         const id = accounts[name ?? '']?.id;
         return id === undefined ? refuse('invalid_token', 401) : Response.json({ id, name });
       }
@@ -97,6 +106,7 @@ export function stubMal(accounts: Partial<Record<string, FakeAccount>>) {
 
   return {
     requests,
+    changes,
     pages,
     verifiers,
     renewals: () => renewals,
@@ -146,11 +156,15 @@ export class Browser {
     });
   }
 
-  submit(html: string, decision: 'approve' | 'deny'): Promise<Response> {
+  submit(html: string, decision: 'approve' | 'deny', allowChanges = false): Promise<Response> {
     const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1] ?? '';
     return this.open('/authorize', {
       method: 'POST',
-      body: new URLSearchParams({ handle, decision }),
+      body: new URLSearchParams({
+        handle,
+        decision,
+        ...(allowChanges && { allow_changes: 'yes' }),
+      }),
     });
   }
 }
@@ -202,9 +216,9 @@ export const location = (response: Response): URL =>
   new URL(response.headers.get('location') ?? 'missing:');
 
 /** Goes through consent. Returns the `state` this server gave MyAnimeList. */
-export async function approve(browser: Browser, url: URL): Promise<string> {
+export async function approve(browser: Browser, url: URL, allowChanges = false): Promise<string> {
   const page = await browser.open(url);
-  const redirect = await browser.submit(await page.text(), 'approve');
+  const redirect = await browser.submit(await page.text(), 'approve', allowChanges);
   return location(redirect).searchParams.get('state') ?? '';
 }
 
@@ -227,12 +241,14 @@ export async function signIn(
   clientId?: string,
   scope = 'list:read',
   redirectUri = REDIRECT_URI,
+  allowChanges = false,
 ): Promise<Tokens> {
   const id = clientId ?? (await register());
   const browser = new Browser();
   const state = await approve(
     browser,
     await authorizeUrl(id, { scope, redirect_uri: redirectUri }),
+    allowChanges,
   );
   const back = await browser.open(`/callback?code=${name}&state=${state}`);
   const response = await token({

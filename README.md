@@ -13,18 +13,34 @@ nombre público no lleva la marca porque la licencia de MyAnimeList lo prohíbe.
 
 ## Herramientas
 
-Todas son de solo lectura y exigen haber iniciado sesión.
+Todas exigen haber iniciado sesión. Las dos últimas modifican tu lista.
 
-| Herramienta          | Qué hace                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| `search_titles`      | Busca anime o manga por título (de 3 a 64 caracteres)                                          |
-| `get_title`          | Ficha de un título: sinopsis, nota, fechas, estudios o autores, relacionados y recomendaciones |
-| `get_anime_ranking`  | Mejor valorados, más populares, favoritos, en emisión, próximos o por formato                  |
-| `get_manga_ranking`  | Lo mismo para manga, novelas, manhwa y manhua                                                  |
-| `get_seasonal_anime` | Anime de una temporada; sin indicarla, la actual                                               |
-| `get_my_profile`     | Tu perfil y tus estadísticas de anime                                                          |
+| Herramienta                | Qué hace                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `search_titles`            | Busca anime o manga por título (de 3 a 64 caracteres)                                          |
+| `get_title`                | Ficha de un título: sinopsis, nota, fechas, estudios o autores, relacionados y recomendaciones |
+| `get_anime_ranking`        | Mejor valorados, más populares, favoritos, en emisión, próximos o por formato                  |
+| `get_manga_ranking`        | Lo mismo para manga, novelas, manhwa y manhua                                                  |
+| `get_seasonal_anime`       | Anime de una temporada; sin indicarla, la actual                                               |
+| `get_my_profile`           | Tu perfil y tus estadísticas de anime                                                          |
+| `get_my_list`              | Tu lista de anime o manga, por estado y orden                                                  |
+| `get_my_list_entry`        | Tu entrada de un título, si la hay                                                             |
+| `get_my_anime_suggestions` | Anime que MyAnimeList te sugiere                                                               |
+| `save_my_list_entry`       | Añade o actualiza una entrada: estado, nota, progreso, etiquetas y comentarios                 |
+| `delete_my_list_entry`     | Quita una entrada de tu lista                                                                  |
 
-El contenido adulto se oculta salvo que se pida con `include_adult`.
+El contenido adulto se oculta salvo que se pida con `include_adult`. En tu propia lista aparece
+siempre, marcado.
+
+## Cambios en la lista
+
+- **Permiso:** una aplicación o una clave solo puede cambiar tu lista si marcas la casilla al
+  conectarla. Que la aplicación lo pida no basta.
+- **Confirmación:** antes de cada cambio se muestra qué valor hay y cuál quedará. Si la
+  aplicación no puede preguntar, la primera llamada devuelve un código que solo sirve para ese
+  cambio, esa conexión y diez minutos. Si la entrada cambia entretanto, se vuelve a preguntar.
+- **Sin repeticiones:** un cambio que falla a medias nunca se reintenta solo. El error avisa de
+  que pudo hacerse.
 
 ## Login
 

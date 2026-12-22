@@ -25,17 +25,24 @@ function* walk(schema: Schema, path: string): Generator<[string, Schema]> {
   if (schema['items'] !== undefined) yield* walk(schema['items'] as Schema, `${path}[]`);
 }
 
+const CHANGES = ['delete_my_list_entry', 'save_my_list_entry'];
+
 describe('tool contracts', async () => {
   const { client } = await connect(() => ({}));
   const { tools } = await client.listTools();
 
   it('exposes exactly the planned tools', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'delete_my_list_entry',
       'get_anime_ranking',
       'get_manga_ranking',
+      'get_my_anime_suggestions',
+      'get_my_list',
+      'get_my_list_entry',
       'get_my_profile',
       'get_seasonal_anime',
       'get_title',
+      'save_my_list_entry',
       'search_titles',
     ]);
   });
@@ -47,8 +54,8 @@ describe('tool contracts', async () => {
     expect(tool.description).not.toMatch(/claude|gemini|chatgpt|you must|always/i);
     expect(tool.outputSchema).toBeDefined();
     expect(tool.annotations).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
+      readOnlyHint: !CHANGES.includes(name),
+      destructiveHint: CHANGES.includes(name),
       idempotentHint: true,
       openWorldHint: true,
     });

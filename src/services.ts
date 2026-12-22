@@ -4,11 +4,15 @@ import { createMalGateway, type MalClient, type MalGateway } from './infra/mal-c
 import { createPublicCache } from './infra/public-cache.js';
 import { createRateLimiter } from './infra/upstream-limiter.js';
 import type { Store } from './platform/store.js';
+import type { Confirmations } from './tools/confirmation.js';
 
 /** What tools get: everything is bound to the user making the request. */
 export interface Services {
   readonly mal: MalClient;
   readonly logger: Logger;
+  readonly confirmations: Confirmations;
+  /** Whether to list the tools that make changes. */
+  readonly offersChanges: boolean;
   /** Ends this connection after MyAnimeList stops accepting its sign-in. */
   readonly disconnect: () => Promise<void>;
 }

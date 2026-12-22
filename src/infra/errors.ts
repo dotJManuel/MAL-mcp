@@ -13,7 +13,9 @@ export type MalErrorKind =
   /** The MCP client cancelled the call. */
   | 'cancelled'
   /** MyAnimeList answered with something that does not match the expected shape. */
-  | 'invalid_response';
+  | 'invalid_response'
+  /** A change was sent, but not whether it was made. */
+  | 'uncertain';
 
 interface MalErrorOptions {
   readonly retryAfterSeconds?: number;

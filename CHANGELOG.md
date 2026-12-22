@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- Lista propia y sugerencias: `get_my_list`, `get_my_list_entry` y `get_my_anime_suggestions`.
+- Cambios en la lista con `save_my_list_entry` y `delete_my_list_entry`: con permiso opcional por
+  conexión o clave, y confirmación de cada uno.
 - Página de cuenta para gestionar conexiones y borrar los datos, claves para clientes sin
   navegador y política de privacidad, que se acepta antes de entrar.
 - Login con MyAnimeList mediante OAuth 2.1, con consentimiento por cliente, tokens cifrados

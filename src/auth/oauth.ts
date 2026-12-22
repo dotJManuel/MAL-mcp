@@ -11,7 +11,7 @@ import type { Config } from '../config.js';
 import type { Logger } from '../infra/logger.js';
 import { AUTHORIZE_PATH, REGISTER_PATH, TOKEN_PATH } from '../routes.js';
 import { isAllowedRedirect } from './redirects.js';
-import { OFFLINE_SCOPE, READ_SCOPE } from './scopes.js';
+import { OFFLINE_SCOPE, READ_SCOPE, WRITE_SCOPE } from './scopes.js';
 import { grantMetadataSchema, sessionSchema, type Session } from './session.js';
 import type { TokenVault } from './token-vault.js';
 
@@ -47,7 +47,7 @@ export function createAuthorizationServer(
         description: 'Redirect URI must use https, or http on a loopback host',
       };
     },
-    scopesSupported: [READ_SCOPE, OFFLINE_SCOPE],
+    scopesSupported: [READ_SCOPE, WRITE_SCOPE, OFFLINE_SCOPE],
     accessTokenTTL: HOUR,
     // A connection lasts while it is used, and dies after 30 idle days.
     refreshTokenIdleTTL: 30 * DAY,

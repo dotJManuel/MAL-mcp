@@ -16,7 +16,10 @@ const MESSAGES = {
     localApp:
       'This gives access to an app running on your computer. Continue only if you have just started connecting it yourself.',
     accessHeading: 'It will be able to',
-    access: 'See your MyAnimeList profile and lists.',
+    access: 'See your MyAnimeList profile and lists, including tags and notes.',
+    allowChanges: 'Also let it change my lists',
+    asksForChanges: 'This app asks for this permission.',
+    changesNote: 'Optional. The app has to confirm each change before it is made.',
     scopeNote:
       'MyAnimeList has a single permission, which also covers changes. This server only uses it for what is listed here, and never shares your MyAnimeList access with the app.',
     allow: 'Continue with MyAnimeList',
@@ -37,7 +40,10 @@ const MESSAGES = {
     localApp:
       'Esto da acceso a una aplicación de tu equipo. Continúa solo si acabas de iniciar la conexión.',
     accessHeading: 'Podrá',
-    access: 'Ver tu perfil y tus listas de MyAnimeList.',
+    access: 'Ver tu perfil y tus listas de MyAnimeList, incluidas tus etiquetas y notas.',
+    allowChanges: 'Permitir también que cambie mis listas',
+    asksForChanges: 'Esta aplicación pide este permiso.',
+    changesNote: 'Opcional. La aplicación debe confirmar cada cambio antes de hacerlo.',
     scopeNote:
       'MyAnimeList tiene un único permiso, que también incluye hacer cambios. Este servidor solo lo usa para lo indicado aquí y nunca comparte tu acceso a MyAnimeList con la aplicación.',
     allow: 'Continuar con MyAnimeList',
@@ -51,7 +57,7 @@ const MESSAGES = {
 /** Everything in `client` is chosen by whoever registered it: never trust it. */
 export function consentPage(
   client: ConsentDescription,
-  handle: string,
+  { handle, asksForChanges }: { handle: string; asksForChanges: boolean },
   language: Language,
   headers: Headers,
 ): Response {
@@ -75,6 +81,10 @@ export function consentPage(
     <p class="note">${t.privacy}</p>
     <form method="post">
       <input type="hidden" name="handle" value="${handle}" />
+      <label class="check"
+        ><input type="checkbox" name="allow_changes" value="yes" />${t.allowChanges}</label
+      >
+      <p class="note">${asksForChanges ? `${t.asksForChanges} ` : ''}${t.changesNote}</p>
       <button class="primary" name="decision" value="approve">${t.allow}</button>
       <button name="decision" value="deny">${t.deny}</button>
     </form>

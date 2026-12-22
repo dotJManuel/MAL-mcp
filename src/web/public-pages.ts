@@ -7,7 +7,7 @@ const HOME = {
   en: {
     title: SERVER_TITLE,
     intro:
-      'Lets AI apps that support MCP look up anime and manga on MyAnimeList, and read your own profile once you sign in with your account.',
+      'Lets AI apps that support MCP look up anime and manga on MyAnimeList, and read your own lists once you sign in with your account. They can also update them if you allow it.',
     connect: 'To connect an app, add this address as a remote MCP server:',
     account: 'Manage my connections',
     privacy: 'Privacy',
@@ -16,7 +16,7 @@ const HOME = {
   es: {
     title: SERVER_TITLE,
     intro:
-      'Permite que las aplicaciones de IA compatibles con MCP consulten anime y manga en MyAnimeList, y lean tu propio perfil cuando inicias sesión con tu cuenta.',
+      'Permite que las aplicaciones de IA compatibles con MCP consulten anime y manga en MyAnimeList, y lean tus propias listas cuando inicias sesión con tu cuenta. También pueden actualizarlas si lo permites.',
     connect: 'Para conectar una aplicación, añade esta dirección como servidor MCP remoto:',
     account: 'Gestionar mis conexiones',
     privacy: 'Privacidad',
@@ -63,21 +63,21 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         heading: 'What is not stored',
         points: [
           'Your MyAnimeList password. You type it only on MyAnimeList.',
-          'Your username, profile, lists and scores. They are requested from MyAnimeList when an app asks for them and passed on to that app.',
+          'Your username, profile, lists, scores, tags and notes. They are requested from MyAnimeList when an app asks for them and passed on to that app.',
           'What you ask your AI app.',
         ],
       },
       {
         heading: 'How it is used',
         points: [
-          'Only to answer the apps you connect. MyAnimeList has a single permission, which also covers changes. This service only uses it to read.',
+          'Only to answer the apps you connect. MyAnimeList has a single permission, which also covers changes. This service uses it to read and, only in the apps and keys you allow, to change your lists.',
           'There is no advertising or tracking, and data is not sold. The only cookies are the ones needed to sign in and to show your username on your account page. They last an hour at most.',
         ],
       },
       {
         heading: 'Who receives data',
         points: [
-          'The apps you connect receive the data they ask for from your account, and handle it under their own privacy policies.',
+          'The apps you connect receive the data they ask for from your account, notes included, and handle it under their own privacy policies.',
           'MyAnimeList receives the requests this service makes, under its own policy.',
           'Vercel hosts the service and processes your IP address to deliver it. Upstash stores the data listed above and, for up to a minute, the IP addresses that open the sign-in and account pages, to stop abuse.',
           'Technical logs record errors, without your username, lists, tokens or IP address.',
@@ -121,21 +121,21 @@ const PRIVACY: Record<Language, { title: string; intro: string; sections: readon
         heading: 'Qué no se guarda',
         points: [
           'Tu contraseña de MyAnimeList. Solo la escribes en MyAnimeList.',
-          'Tu nombre de usuario, perfil, listas y puntuaciones. Se piden a MyAnimeList cuando una aplicación las solicita y se le entregan a ella.',
+          'Tu nombre de usuario, perfil, listas, puntuaciones, etiquetas y notas. Se piden a MyAnimeList cuando una aplicación las solicita y se le entregan a ella.',
           'Lo que le preguntas a tu aplicación de IA.',
         ],
       },
       {
         heading: 'Para qué se usa',
         points: [
-          'Solo para responder a las aplicaciones que conectas. MyAnimeList tiene un único permiso, que también incluye hacer cambios. Este servicio solo lo usa para leer.',
+          'Solo para responder a las aplicaciones que conectas. MyAnimeList tiene un único permiso, que también incluye hacer cambios. Este servicio lo usa para leer y, solo en las aplicaciones y claves a las que se lo permites, para cambiar tus listas.',
           'No hay publicidad ni rastreo, y los datos no se venden. Las únicas cookies son las necesarias para iniciar sesión y para mostrar tu nombre de usuario en tu cuenta. Duran una hora como máximo.',
         ],
       },
       {
         heading: 'Quién recibe datos',
         points: [
-          'Las aplicaciones que conectas reciben los datos de tu cuenta que solicitan, y los tratan según su propia política de privacidad.',
+          'Las aplicaciones que conectas reciben los datos de tu cuenta que solicitan, incluidas tus notas, y los tratan según su propia política de privacidad.',
           'MyAnimeList recibe las peticiones que hace este servicio, según su propia política.',
           'Vercel aloja el servicio y procesa tu dirección IP para prestarlo. Upstash guarda los datos descritos arriba y, durante un minuto como máximo, las direcciones IP que abren las páginas de inicio de sesión y de cuenta, para frenar abusos.',
           'Los registros técnicos anotan errores, sin tu nombre de usuario, listas, tokens ni dirección IP.',

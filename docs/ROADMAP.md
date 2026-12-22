@@ -7,7 +7,7 @@
 | 3    | Lectura pública: `search_titles`, `get_title`, `get_anime_ranking`, `get_manga_ranking`, `get_seasonal_anime`                                                                              | ✅     |
 | 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList, tokens cifrados, renovación con bloqueo entre instancias y `get_my_profile`. Probado con una cuenta real                            | ✅     |
 | 5    | Página de cuenta, claves con acceso propio a MyAnimeList, borrado de datos y privacidad                                                                                                    | ✅     |
-| 6    | Lista propia, sugerencias y cambios con confirmación                                                                                                                                       |        |
+| 6    | Lista propia, sugerencias y cambios con permiso opcional y confirmación                                                                                                                    | ✅     |
 | 7    | Pruebas en varios clientes y publicación                                                                                                                                                   |        |
 
 ## Reglas de diseño
@@ -51,3 +51,10 @@ Comprobado contra la API, porque no está documentado (2026-12-21):
 - **Contenido adulto:** se omite de las listas salvo con `nsfw=true`, pero sí aparece al pedir la ficha.
 - **Valores desconocidos:** el campo falta, o llega como 0 o texto vacío.
 - **Paginación:** pasado el final responde 200 con una lista vacía.
+- **Listas:** el progreso se llama `num_episodes_watched` en las respuestas y `num_watched_episodes` al enviarlo. Prioridad, repeticiones, etiquetas y comentarios solo llegan si se piden. Un estado del otro tipo responde 400.
+- **Cambios:** añadir, actualizar y borrar comprobado con una cuenta real. Actualizar un campo conserva los demás, y la respuesta trae la entrada completa, etiquetas y comentarios incluidos.
+
+## Clientes
+
+- **Claude Code 2.1:** muestra la confirmación, pero solo sus tres primeras líneas y cortadas al ancho de la ventana. Por eso el resumen ocupa tres: título, valores cortos y textos. Un comentario largo puede no verse entero.
+- **Claude Code sin interfaz (`claude -p`):** rechaza la confirmación, así que no puede hacer cambios.

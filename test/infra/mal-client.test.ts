@@ -217,6 +217,38 @@ describe('MalClient', () => {
     expect(t.fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('makes a change as the user, once, whatever happens', async () => {
+    const change = {
+      name: 'Save',
+      method: 'PATCH',
+      path: ['anime', 1, 'my_list_status'],
+      form: { score: '8', comments: 'a & b' },
+      schema: query.schema,
+    } as const;
+    const t = setup([ok]);
+    expect(await t.client.changeAsUser(change)).toEqual(TITLE);
+    const [url, init] = t.fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('https://api.myanimelist.net/v2/anime/1/my_list_status');
+    expect(init?.method).toBe('PATCH');
+    expect((init?.body as URLSearchParams).toString()).toBe('score=8&comments=a+%26+b');
+    expect(t.headers().get('authorization')).toBe('Bearer token-7');
+    expect(t.store.size).toBe(0);
+
+    const down = setup([() => new Response('bad gateway', { status: 502 }), ok]);
+    await expect(down.client.changeAsUser(change)).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(down.fetchMock).toHaveBeenCalledTimes(1);
+
+    // A refused token means that nothing was changed.
+    const renewed = setup([refuse(401), ok]);
+    expect(await renewed.client.changeAsUser(change)).toEqual(TITLE);
+    expect(renewed.fetchMock.mock.calls[1]?.[1].method).toBe('PATCH');
+
+    const gone = setup([() => new Response(null, { status: 200 })]);
+    await expect(
+      gone.client.changeAsUser({ ...change, method: 'DELETE', schema: z.unknown() }),
+    ).resolves.toBeNull();
+  });
+
   it('does not log what people look for', async () => {
     const t = setup([refuse(404)]);
     await expect(

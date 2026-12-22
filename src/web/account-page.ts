@@ -9,12 +9,14 @@ export interface ConnectionView {
   readonly name?: string | undefined;
   readonly destination?: string | undefined;
   readonly createdAt: number;
+  readonly allowChanges: boolean;
 }
 
 export interface KeyView {
   readonly id: string;
   readonly name: string;
   readonly expiresAt: number;
+  readonly allowChanges: boolean;
   /** False once its MyAnimeList sign-in has lapsed. */
   readonly works: boolean;
 }
@@ -45,7 +47,10 @@ const T = {
     disconnect: 'Disconnect',
     keys: 'API keys',
     keysHelp:
-      'Only for apps that cannot open a browser to sign in. A key can read your account, so treat it like a password. It stops working after 30 days without use.',
+      'Only for apps that cannot open a browser to sign in. A key can read your lists and notes, so treat it like a password. It stops working after 30 days without use.',
+    keyChanges: 'Let this key change my lists',
+    readOnly: 'Read only',
+    canChange: 'Can make changes',
     keyStep: 'You will confirm it on MyAnimeList: each key has its own access.',
     lapsed: 'Lapsed after 30 days without use',
     noKeys: 'No API keys.',
@@ -85,7 +90,10 @@ const T = {
     disconnect: 'Desconectar',
     keys: 'API keys',
     keysHelp:
-      'Solo para aplicaciones que no pueden abrir un navegador para iniciar sesión. Una clave puede leer tu cuenta: trátala como una contraseña. Deja de funcionar tras 30 días sin uso.',
+      'Solo para aplicaciones que no pueden abrir un navegador para iniciar sesión. Una clave puede leer tus listas y notas: trátala como una contraseña. Deja de funcionar tras 30 días sin uso.',
+    keyChanges: 'Permitir que esta clave cambie mis listas',
+    readOnly: 'Solo lectura',
+    canChange: 'Puede hacer cambios',
     keyStep: 'La confirmarás en MyAnimeList: cada clave tiene su propio acceso.',
     lapsed: 'Caducada tras 30 días sin uso',
     noKeys: 'No hay API keys.',
@@ -132,18 +140,19 @@ export function accountPage(
     new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
       seconds * 1000,
     );
+  const access = (allowChanges: boolean) => (allowChanges ? t.canChange : t.readOnly);
   const list = (items: readonly Html[], empty: string) =>
     items.length > 0 ? html`<ul class="items">${items}</ul>` : html`<p class="note">${empty}</p>`;
 
   const connections = view.connections.map(
-    ({ id, name, destination, createdAt }) => html`<li><div>
+    ({ id, name, destination, createdAt, allowChanges }) => html`<li><div>
 <p><strong>${name ?? t.unknownApp}</strong></p>
-<p class="note">${destination === undefined ? '' : `${destination} · `}${t.connected(date(createdAt))}</p>
+<p class="note">${destination === undefined ? '' : `${destination} · `}${t.connected(date(createdAt))} · ${access(allowChanges)}</p>
 </div>${itemAction('disconnect', id, t.disconnect)}</li>`,
   );
   const keys = view.keys.map(
-    ({ id, name, expiresAt, works }) => html`<li><div>
-<p><strong>${name}</strong></p><p class="note">${works ? t.expires(date(expiresAt)) : t.lapsed}</p>
+    ({ id, name, expiresAt, allowChanges, works }) => html`<li><div>
+<p><strong>${name}</strong></p><p class="note">${works ? t.expires(date(expiresAt)) : t.lapsed} · ${access(allowChanges)}</p>
 </div>${itemAction('revoke-key', id, t.revoke)}</li>`,
   );
   const lifetimes = KEY_LIFETIMES_DAYS.map(
@@ -170,6 +179,7 @@ ${action(
   'create-key',
   html`<label>${t.keyName}<input name="name" required maxlength="${KEY_NAME_MAX.toString()}" autocomplete="off"></label>
 <label>${t.keyLifetime}<select name="days">${lifetimes}</select></label>
+<label class="check"><input type="checkbox" name="allow_changes" value="yes">${t.keyChanges}</label>
 <button>${t.createKey}</button>
 <p class="note">${t.keyStep}</p>`,
 )}

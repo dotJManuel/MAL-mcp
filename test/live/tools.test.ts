@@ -8,6 +8,7 @@ import { createLogger } from '../../src/infra/logger.js';
 import { createMemoryStore } from '../../src/platform/store.js';
 import { createServer } from '../../src/server.js';
 import { createGateway } from '../../src/services.js';
+import { createConfirmations } from '../../src/tools/confirmation.js';
 import { MCP_URL, testConfig } from '../helpers.js';
 
 loadEnvFile('.env');
@@ -24,7 +25,13 @@ describe('tools against the real MyAnimeList API', () => {
     id: '7',
     getAccessToken: () => Promise.resolve('unused'),
   });
-  const services = { mal, logger, disconnect: () => Promise.resolve() };
+  const services = {
+    mal,
+    logger,
+    confirmations: createConfirmations('unused'),
+    offersChanges: false,
+    disconnect: () => Promise.resolve(),
+  };
   const handler = createMcpHandler(() => createServer(config, services));
   const client = new Client({ name: 'live-test', version: '0.0.0' });
   beforeAll(() =>

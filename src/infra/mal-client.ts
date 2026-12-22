@@ -24,6 +24,12 @@ export interface PublicQuery<T> extends UserQuery<T> {
   readonly ttlSeconds: number;
 }
 
+/** A change to the user's account. */
+export interface UserChange<T> extends Pick<UserQuery<T>, 'name' | 'path' | 'schema'> {
+  readonly method: 'PATCH' | 'DELETE';
+  readonly form?: Readonly<Record<string, string>>;
+}
+
 export interface RequestOptions {
   readonly signal?: AbortSignal | undefined;
 }
@@ -40,6 +46,8 @@ export interface MalClient {
   getPublic<T>(query: PublicQuery<T>, options?: RequestOptions): Promise<T>;
   /** Runs as the user. The result is private to them and never cached. */
   getAsUser<T>(query: UserQuery<T>, options?: RequestOptions): Promise<T>;
+  /** Never retried when it may have been made, whatever the answer was. */
+  changeAsUser<T>(change: UserChange<T>, options?: RequestOptions): Promise<T>;
 }
 
 export interface MalGateway {
@@ -67,6 +75,8 @@ interface Outgoing {
   readonly userId: string;
   readonly accessToken?: string;
   readonly signal: AbortSignal | undefined;
+  /** Absent for reads. */
+  readonly change?: Pick<UserChange<unknown>, 'method' | 'form'>;
 }
 
 export function createMalGateway(deps: MalClientDeps): MalGateway {
@@ -76,7 +86,7 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
   const maxRetries = deps.maxRetries ?? 2;
   const backoffBaseMs = deps.backoffBaseMs ?? 500;
 
-  async function send({ url, userId, accessToken, signal }: Outgoing): Promise<unknown> {
+  async function send({ url, userId, accessToken, signal, change }: Outgoing): Promise<unknown> {
     const permit = await limiter.acquire(userId);
     if (!permit.ok) throw rateLimited(permit.retryAfterSeconds);
     await sleep(permit.delayMs, signal);
@@ -86,6 +96,8 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
     let text: string;
     try {
       response = await doFetch(url, {
+        method: change?.method ?? 'GET',
+        ...(change?.form && { body: new URLSearchParams(change.form) }),
         headers: {
           Accept: 'application/json',
           'User-Agent': deps.userAgent,
@@ -111,6 +123,7 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
     const body = parseJson(text);
     if (response.ok) {
       if (body !== undefined) return body;
+      if (change?.method === 'DELETE') return null;
       throw new MalError('invalid_response', 'MyAnimeList returned an unreadable response');
     }
     const error = toError(response, body, accessToken !== undefined);
@@ -128,7 +141,8 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
         return await send(outgoing);
       } catch (error) {
         const known = error instanceof MalError;
-        const canRetry = known && error.retryable && attempt < maxRetries;
+        const canRetry =
+          known && error.retryable && attempt < maxRetries && outgoing.change === undefined;
         // A missing title is a normal answer, not a problem to alert on.
         const expected = known && error.kind === 'not_found';
         logger[expected ? 'info' : 'warn']('mal_request_failed', {
@@ -145,7 +159,7 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
     }
   }
 
-  function parse<T>(query: UserQuery<T>, data: unknown): T {
+  function parse<T>(query: Pick<UserQuery<T>, 'name' | 'schema'>, data: unknown): T {
     const parsed = query.schema.safeParse(data);
     if (parsed.success) return parsed.data;
     logger.error('mal_unexpected_shape', {
@@ -153,6 +167,34 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
       issues: z.prettifyError(parsed.error),
     });
     throw new MalError('invalid_response', 'MyAnimeList returned unexpected data');
+  }
+
+  async function sendAs(
+    user: MalUser,
+    query: Pick<UserQuery<unknown>, 'name' | 'path' | 'params'>,
+    signal: AbortSignal | undefined,
+    change?: Outgoing['change'],
+  ): Promise<unknown> {
+    const { id: userId } = user;
+    const url = buildUrl(query);
+    const sendWith = (accessToken: string) =>
+      sendWithRetries({
+        name: query.name,
+        url,
+        userId,
+        accessToken,
+        signal,
+        ...(change && { change }),
+      });
+    const accessToken = await user.getAccessToken();
+    try {
+      return await sendWith(accessToken);
+    } catch (error) {
+      if (!(error instanceof MalError) || error.kind !== 'unauthorized') throw error;
+      // Another request may have renewed it, which cancels the one just used.
+      // A refused change was not made, so it can be sent again.
+      return sendWith(await user.getAccessToken(accessToken));
+    }
   }
 
   const forUser = (user: MalUser): MalClient => ({
@@ -168,19 +210,9 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
       deps.waitUntil(cache.put(url, data, query.ttlSeconds));
       return result;
     },
-    async getAsUser(query, { signal } = {}) {
-      const url = buildUrl(query);
-      const sendWith = (accessToken: string) =>
-        sendWithRetries({ name: query.name, url, userId: user.id, accessToken, signal });
-      const accessToken = await user.getAccessToken();
-      try {
-        return parse(query, await sendWith(accessToken));
-      } catch (error) {
-        if (!(error instanceof MalError) || error.kind !== 'unauthorized') throw error;
-        // Another request may have renewed it, which cancels the one just used.
-        return parse(query, await sendWith(await user.getAccessToken(accessToken)));
-      }
-    },
+    getAsUser: async (query, { signal } = {}) => parse(query, await sendAs(user, query, signal)),
+    changeAsUser: async (change, { signal } = {}) =>
+      parse(change, await sendAs(user, change, signal, change)),
   });
   return { forUser };
 }
@@ -194,7 +226,7 @@ function encodeSegment(segment: string): string {
 }
 
 /** The same query always gives the same address, whatever the order of its parameters. */
-function buildUrl({ path, params = {} }: UserQuery<unknown>): string {
+function buildUrl({ path, params = {} }: Pick<UserQuery<unknown>, 'path' | 'params'>): string {
   if (path.some((segment) => UNSAFE_SEGMENTS.has(segment.toString()))) {
     throw new MalError('invalid_request', 'Invalid identifier');
   }

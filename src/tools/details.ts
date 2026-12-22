@@ -12,7 +12,7 @@ import {
   toTitleSummary,
   type TitleType,
 } from './title-model.js';
-import { registerReadTool } from './tool.js';
+import { idSchema, registerReadTool } from './tool.js';
 
 const COMMON_FIELDS = 'synopsis,background,end_date,num_scoring_users';
 const NODE_FIELDS = '{media_type,nsfw}';
@@ -167,7 +167,7 @@ export function registerDetailsTool(server: McpServer, services: Services): void
       type: titleTypeSchema.describe(
         'Kind of title. The same ID means another title in the other.',
       ),
-      id: z.number().int().min(1).max(2_147_483_647).describe('MyAnimeList ID.'),
+      id: idSchema.describe('MyAnimeList ID.'),
     }),
     outputSchema: detailsOutput,
     notFoundHint: 'Check that type matches the ID, or find the ID with search_titles.',
