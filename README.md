@@ -4,7 +4,7 @@ Servidor MCP remoto para la API de [MyAnimeList](https://myanimelist.net). Cada 
 inicia sesión con su propia cuenta y lo usa desde cualquier cliente MCP compatible (Claude,
 Gemini CLI, VS Code, Cursor…). No es oficial ni está asociado a MyAnimeList.
 
-> Estado: **fase 1**, la base. El servidor responde al protocolo MCP pero aún no expone
+> Estado: **fase 2**, la conexión con la API. El servidor responde al protocolo MCP pero aún no expone
 > herramientas ni está publicado. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Proyecto independiente: no comparte código, infraestructura ni credenciales con
@@ -24,8 +24,10 @@ Necesitas Node.js 24 (ver `.nvmrc`) y npm 11 o superior.
 
 ```sh
 npm ci --ignore-scripts
+cp .env.example .env # y rellena MAL_CLIENT_ID
 npm run dev          # http://localhost:8788
 npm run check        # typecheck + lint + formato + tests
+npm run test:live    # contra la API real, a mano; usa el ID de .env
 npm run build        # el paquete que se publica, en .vercel/output
 ```
 
@@ -44,6 +46,14 @@ Para probarlo, `npx @modelcontextprotocol/inspector` con _Streamable HTTP_ y
 | ----------------- | ---------------------------------------------------------------- |
 | `PUBLIC_URL`      | Dirección pública, sin ruta. https, salvo en local. Obligatoria. |
 | `ALLOWED_ORIGINS` | Hostnames de navegador aceptados en `/mcp`, separados por comas. |
+
+`MAL_CLIENT_ID` (obligatoria) es el ID de la app registrada en
+[MyAnimeList](https://myanimelist.net/apiconfig). `KV_REST_API_URL` y `KV_REST_API_TOKEN` son
+las credenciales de Upstash Redis: obligatorias en un servidor público; en local, sin ellas,
+los datos viven en memoria.
+
+Los tests del almacén se ejecutan también contra una base real si existen `TEST_REDIS_URL` y
+`TEST_REDIS_TOKEN`; si no, esa parte se omite.
 
 Si la configuración no es válida, el servidor responde 500 a todo: nunca arranca con valores
 permisivos.

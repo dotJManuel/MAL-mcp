@@ -16,12 +16,15 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "build": "node scripts/build.mjs",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
     "@modelcontextprotocol/server": "2.6.0",
+    "@upstash/redis": "1.41.1",
+    "@vercel/functions": "4.0.7",
     "zod": "4.6.7"
   },
   "devDependencies": {

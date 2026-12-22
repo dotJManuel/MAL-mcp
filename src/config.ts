@@ -1,5 +1,6 @@
 import * as z from 'zod/v4';
 
+import type { RedisCredentials } from './platform/redis-store.js';
 import { MCP_PATH } from './routes.js';
 
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -28,6 +29,10 @@ const ConfigSchema = z.object({
   PUBLIC_URL: publicOrigin,
   ALLOWED_ORIGINS: hostnameList.default([]),
   SERVER_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/, 'SERVER_VERSION must be semver'),
+  MAL_CLIENT_ID: z.string().regex(/^[0-9a-f]{32}$/, 'MAL_CLIENT_ID must be 32 hex digits'),
+  // The names Vercel gives them when an Upstash database is connected.
+  KV_REST_API_URL: z.url({ protocol: /^https$/ }).optional(),
+  KV_REST_API_TOKEN: z.string().min(1).optional(),
 });
 
 export interface Config {
@@ -39,6 +44,10 @@ export interface Config {
   /** Browser origin hostnames accepted on /mcp. Requests without Origin always pass. */
   readonly allowedOrigins: readonly string[];
   readonly serverVersion: string;
+  /** Identifies this server to MyAnimeList. */
+  readonly malClientId: string;
+  /** Absent only in local development, which then keeps data in memory. */
+  readonly redis: RedisCredentials | undefined;
 }
 
 export class ConfigError extends Error {
@@ -55,11 +64,20 @@ export function loadConfig(env: Record<string, unknown>): Config {
     throw new ConfigError(`Invalid configuration: ${z.prettifyError(parsed.error)}`);
   }
   const { PUBLIC_URL: publicUrl, ...data } = parsed.data;
+  const { KV_REST_API_URL: url, KV_REST_API_TOKEN: token } = data;
+  const redis = url !== undefined && token !== undefined ? { url, token } : undefined;
+  if (publicUrl.protocol === 'https:' && !redis) {
+    throw new ConfigError(
+      'Invalid configuration: a public server needs KV_REST_API_URL and KV_REST_API_TOKEN',
+    );
+  }
   return {
     publicUrl: publicUrl.origin,
     mcpUrl: publicUrl.origin + MCP_PATH,
     allowedHosts: [publicUrl.hostname],
     allowedOrigins: data.ALLOWED_ORIGINS,
     serverVersion: data.SERVER_VERSION,
+    malClientId: data.MAL_CLIENT_ID,
+    redis,
   };
 }
