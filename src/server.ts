@@ -5,6 +5,8 @@ import type { Services } from './services.js';
 import { registerTools } from './tools/index.js';
 
 export const SERVER_NAME = 'anime-tracker-mcp';
+// MyAnimeList's licence forbids its name in the names of other products.
+export const SERVER_TITLE = 'Anime Tracker';
 
 /**
  * Text sent to clients in the initialize result. Describes the server's scope
@@ -24,8 +26,7 @@ export function createServer(config: Config, services: Services): McpServer {
   const server = new McpServer(
     {
       name: SERVER_NAME,
-      // MyAnimeList's licence forbids its name in the names of other products.
-      title: 'Anime Tracker',
+      title: SERVER_TITLE,
       version: config.serverVersion,
     },
     {

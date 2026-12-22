@@ -1,32 +1,36 @@
 import { loadEnvFile } from 'node:process';
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/infra/logger.js';
 import { createMemoryStore } from '../../src/platform/store.js';
+import { createServer } from '../../src/server.js';
+import { createGateway } from '../../src/services.js';
 import { MCP_URL, testConfig } from '../helpers.js';
 
 loadEnvFile('.env');
 
-// Real calls, end to end through the server. The SDK validates each result
+// One real call per tool, through the MCP server. The SDK validates each result
 // against the output schema.
 describe('tools against the real MyAnimeList API', () => {
-  const app = createApp(
-    { ...testConfig, malClientId: process.env['MAL_CLIENT_ID'] ?? '' },
-    { store: createMemoryStore(), waitUntil: () => undefined },
-    createLogger(),
-  );
+  const logger = createLogger();
+  const clientId = process.env['MAL_CLIENT_ID'] ?? '';
+  const config = { ...testConfig, malApp: { ...testConfig.malApp, clientId } };
+  const platform = { store: createMemoryStore(), waitUntil: () => undefined };
+  // Public tools never use the user's token.
+  const mal = createGateway(platform, config, logger).forUser({
+    id: '7',
+    getAccessToken: () => Promise.resolve('unused'),
+  });
+  const services = { mal, logger, disconnect: () => Promise.resolve() };
+  const handler = createMcpHandler(() => createServer(config, services));
   const client = new Client({ name: 'live-test', version: '0.0.0' });
   beforeAll(() =>
     client.connect(
       new StreamableHTTPClientTransport(MCP_URL, {
-        fetch: (input, init) => {
-          const request = new Request(input, init);
-          request.headers.set('host', MCP_URL.host);
-          return app.fetch(request);
-        },
+        fetch: (input, init) => handler.fetch(new Request(input, init)),
       }),
     ),
   );

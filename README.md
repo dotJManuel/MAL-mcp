@@ -4,8 +4,8 @@ Servidor MCP remoto para la API de [MyAnimeList](https://myanimelist.net). Cada 
 inicia sesión con su propia cuenta y lo usa desde cualquier cliente MCP compatible (Claude,
 Gemini CLI, VS Code, Cursor…). No es oficial ni está asociado a MyAnimeList.
 
-> Estado: **fase 3**, la lectura de datos públicos. Aún no hay login ni está publicado: hasta que lo
-> haya, cualquiera que llegue al servidor puede usarlo. Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+> Estado: **fase 4**, el login. Aún no está publicado ni puede cambiar listas. Ver
+> [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Proyecto independiente: no comparte código, infraestructura ni credenciales con
 `anilist-mcp`, la extensión AniHub ni la app web. La carpeta se llama `mal-mcp`, pero el
@@ -13,7 +13,7 @@ nombre público no lleva la marca porque la licencia de MyAnimeList lo prohíbe.
 
 ## Herramientas
 
-Todas son de solo lectura y usan datos públicos.
+Todas son de solo lectura y exigen haber iniciado sesión.
 
 | Herramienta          | Qué hace                                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -22,8 +22,23 @@ Todas son de solo lectura y usan datos públicos.
 | `get_anime_ranking`  | Mejor valorados, más populares, favoritos, en emisión, próximos o por formato                  |
 | `get_manga_ranking`  | Lo mismo para manga, novelas, manhwa y manhua                                                  |
 | `get_seasonal_anime` | Anime de una temporada; sin indicarla, la actual                                               |
+| `get_my_profile`     | Tu perfil y tus estadísticas de anime                                                          |
 
 El contenido adulto se oculta salvo que se pida con `include_adult`.
+
+## Login
+
+El servidor es también un servidor de autorización OAuth 2.1, como pide la especificación de
+MCP: el cliente recibe un acceso propio, nunca el de MyAnimeList.
+
+1. El cliente se identifica con un documento de metadatos (CIMD) o se registra solo (DCR).
+2. Una página de este servidor pide permiso para ese cliente en concreto.
+3. La persona inicia sesión en MyAnimeList, que la devuelve a `/callback`.
+4. El cliente recibe un acceso de una hora, renovable. Caduca a los 30 días sin usarlo.
+
+Los tokens de MyAnimeList se guardan cifrados (AES-GCM) con una clave distinta para cada
+conexión, que solo viaja dentro del acceso del cliente. Renovarlos anula los anteriores, así
+que una sola petición lo hace cada vez y las demás esperan el resultado.
 
 ## Stack
 
@@ -38,17 +53,20 @@ Necesitas Node.js 24 (ver `.nvmrc`) y npm 11 o superior.
 
 ```sh
 npm ci --ignore-scripts
-cp .env.example .env # y rellena MAL_CLIENT_ID
+cp .env.example .env # y rellena el ID y el secreto de tu app
 npm run dev          # http://localhost:8788
 npm run check        # typecheck + lint + formato + tests
 npm run test:live    # contra la API real, a mano; usa el ID de .env
 npm run build        # el paquete que se publica, en .vercel/output
 ```
 
-| Ruta          | Descripción                    |
-| ------------- | ------------------------------ |
-| `POST /mcp`   | Endpoint MCP (streamable HTTP) |
-| `GET /health` | Estado y versión               |
+| Ruta                         | Descripción                              |
+| ---------------------------- | ---------------------------------------- |
+| `POST /mcp`                  | Endpoint MCP (streamable HTTP)           |
+| `GET /health`                | Estado y versión                         |
+| `/authorize`, `/callback`    | Consentimiento y vuelta de MyAnimeList   |
+| `/oauth/*`, `/.well-known/*` | Tokens, registro de clientes y metadatos |
+| `/internal/cleanup`          | Limpieza diaria de datos caducados       |
 
 Para probarlo, `npx @modelcontextprotocol/inspector` con _Streamable HTTP_ y
 `http://localhost:8788/mcp`. Si el cliente corre en el navegador, añade su hostname a
@@ -61,10 +79,13 @@ Para probarlo, `npx @modelcontextprotocol/inspector` con _Streamable HTTP_ y
 | `PUBLIC_URL`      | Dirección pública, sin ruta. https, salvo en local. Obligatoria. |
 | `ALLOWED_ORIGINS` | Hostnames de navegador aceptados en `/mcp`, separados por comas. |
 
-`MAL_CLIENT_ID` (obligatoria) es el ID de la app registrada en
-[MyAnimeList](https://myanimelist.net/apiconfig). `KV_REST_API_URL` y `KV_REST_API_TOKEN` son
-las credenciales de Upstash Redis: obligatorias en un servidor público; en local, sin ellas,
-los datos viven en memoria.
+`MAL_CLIENT_ID` y `MAL_CLIENT_SECRET` (obligatorias) son los de la app registrada en
+[MyAnimeList](https://myanimelist.net/apiconfig), cuya _App Redirect URL_ debe ser
+`PUBLIC_URL` seguida de `/callback`.
+
+Un servidor público necesita además `KV_REST_API_URL` y `KV_REST_API_TOKEN` (Upstash Redis)
+y `CRON_SECRET`, que protege la limpieza diaria. En local, sin ellas, los datos viven en
+memoria y se pierden al reiniciar.
 
 Los tests del almacén se ejecutan también contra una base real si existen `TEST_REDIS_URL` y
 `TEST_REDIS_TOKEN`; si no, esa parte se omite.

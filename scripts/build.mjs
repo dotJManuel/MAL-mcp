@@ -13,6 +13,7 @@ const options = {
   target: 'node24',
   format: 'esm',
   sourcemap: 'linked',
+  alias: { 'cloudflare:workers': './src/platform/cloudflare-workers.ts' },
   define: { SERVER_VERSION: JSON.stringify(version) },
   // Some dependencies are CommonJS and call require().
   banner: {
@@ -47,6 +48,7 @@ if (process.argv.includes('--dev')) {
       launcherType: 'Nodejs',
       supportsResponseStreaming: true,
       maxDuration: 60,
+      // Next to the database: every request talks to it.
       regions: ['iad1'],
     }),
   );
@@ -55,6 +57,7 @@ if (process.argv.includes('--dev')) {
     JSON.stringify({
       version: 3,
       routes: [{ src: '/.*', dest: '/index' }],
+      crons: [{ path: '/internal/cleanup', schedule: '17 4 * * *' }],
     }),
   );
 }

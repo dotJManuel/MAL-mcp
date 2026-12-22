@@ -30,7 +30,8 @@ export interface RequestOptions {
 
 export interface MalUser {
   readonly id: string;
-  readonly accessToken: string;
+  /** `rejected` is a token MyAnimeList has just refused: it asks for another. */
+  readonly getAccessToken: (rejected?: string) => Promise<string>;
 }
 
 /** MyAnimeList as seen by one user. Throws only `MalError`. */
@@ -168,12 +169,17 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
       return result;
     },
     async getAsUser(query, { signal } = {}) {
-      const { id: userId, accessToken } = user;
       const url = buildUrl(query);
-      return parse(
-        query,
-        await sendWithRetries({ name: query.name, url, userId, accessToken, signal }),
-      );
+      const sendWith = (accessToken: string) =>
+        sendWithRetries({ name: query.name, url, userId: user.id, accessToken, signal });
+      const accessToken = await user.getAccessToken();
+      try {
+        return parse(query, await sendWith(accessToken));
+      } catch (error) {
+        if (!(error instanceof MalError) || error.kind !== 'unauthorized') throw error;
+        // Another request may have renewed it, which cancels the one just used.
+        return parse(query, await sendWith(await user.getAccessToken(accessToken)));
+      }
     },
   });
   return { forUser };
@@ -182,14 +188,17 @@ export function createMalGateway(deps: MalClientDeps): MalGateway {
 /** Encoding leaves these alone, and they would lead to another address. */
 const UNSAFE_SEGMENTS = new Set(['', '.', '..']);
 
+/** As in `users/@me`: "@" is valid there, and MyAnimeList documents it unencoded. */
+function encodeSegment(segment: string): string {
+  return encodeURIComponent(segment).replaceAll('%40', '@');
+}
+
 /** The same query always gives the same address, whatever the order of its parameters. */
 function buildUrl({ path, params = {} }: UserQuery<unknown>): string {
   if (path.some((segment) => UNSAFE_SEGMENTS.has(segment.toString()))) {
     throw new MalError('invalid_request', 'Invalid identifier');
   }
-  const url = new URL(
-    [API, ...path.map((segment) => encodeURIComponent(segment.toString()))].join('/'),
-  );
+  const url = new URL([API, ...path.map((segment) => encodeSegment(segment.toString()))].join('/'));
   for (const [name, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(name, value.toString());
   }

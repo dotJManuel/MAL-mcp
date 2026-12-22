@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- Login con MyAnimeList mediante OAuth 2.1, con consentimiento por cliente, tokens cifrados
+  por conexión y renovación con bloqueo entre instancias. `/mcp` exige haber iniciado sesión.
+- Herramienta `get_my_profile`.
 - Herramientas de lectura pública: `search_titles`, `get_title`, `get_anime_ranking`,
   `get_manga_ranking` y `get_seasonal_anime`.
 - Conexión con la API de MyAnimeList: ritmo compartido entre instancias (una petición por

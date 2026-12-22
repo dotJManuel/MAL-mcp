@@ -45,11 +45,12 @@ const related = (id: number, relation_type: string, nsfw = 'white') => ({
   relation_type,
 });
 
-describe('lists', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
+describe('lists', () => {
   it('searches a page, hiding adult titles unless asked', async () => {
     const t = await connect(() => page('https://next.example'));
     const args = { type: 'anime', query: '  frieren ', page: 3, per_page: 5 };
@@ -246,5 +247,29 @@ describe('get_title', () => {
     const { isError, text } = await t.call('get_title', { type: 'anime', id: 1 });
     expect(isError).toBe(true);
     expect(text).toBe('MyAnimeList returned unexpected data.');
+  });
+});
+
+describe('get_my_profile', () => {
+  it('returns only what is useful, and never from the cache', async () => {
+    const t = await connect(() => ({
+      id: 7,
+      name: 'some user',
+      gender: 'x',
+      location: 'secret-place',
+      joined_at: '2020-01-02T03:04:05+00:00',
+      anime_statistics: { num_items: 3, num_items_watching: 1, mean_score: 7.5, num_days: 9 },
+    }));
+    for (let i = 0; i < 2; i += 1) {
+      expect((await t.call('get_my_profile', {})).data).toEqual({
+        id: 7,
+        name: 'some user',
+        joined_at: '2020-01-02T03:04:05+00:00',
+        url: 'https://myanimelist.net/profile/some%20user',
+        anime: { total: 3, watching: 1, mean_score: 7.5 },
+      });
+    }
+    expect(t.requests).toHaveLength(2);
+    expect(t.requests[0]?.pathname).toBe('/v2/users/@me');
   });
 });

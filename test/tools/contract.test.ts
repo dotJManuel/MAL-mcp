@@ -33,6 +33,7 @@ describe('tool contracts', async () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'get_anime_ranking',
       'get_manga_ranking',
+      'get_my_profile',
       'get_seasonal_anime',
       'get_title',
       'search_titles',

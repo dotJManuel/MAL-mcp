@@ -21,6 +21,19 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.ts'],
+    ignores: ['src/platform/oauth-library.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          name: '@cloudflare/workers-oauth-provider',
+          message: 'Import platform/oauth-library.ts: it prepares the runtime first.',
+        },
+      ],
+    },
+  },
+  {
     files: ['eslint.config.js', 'scripts/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
   },

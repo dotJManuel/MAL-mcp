@@ -41,4 +41,22 @@ describe('HTTP routing and protections', () => {
     });
     expect(res.status).toBe(403);
   });
+
+  it('runs the clean-up only for the scheduler', async () => {
+    const cleanUp = (authorization?: string) =>
+      call('/internal/cleanup', { headers: authorization ? { authorization } : {} });
+    expect((await cleanUp()).status).toBe(401);
+    expect((await cleanUp('Bearer wrong')).status).toBe(401);
+    const allowed = await cleanUp('Bearer test-cron-secret');
+    expect(await allowed.json()).toEqual({ done: true });
+  });
+
+  it('slows down one address without affecting the rest', async () => {
+    const visit = (ip: string) => call('/callback', { headers: { 'x-real-ip': ip } });
+    for (let i = 0; i < 60; i += 1) expect((await visit('203.0.113.1')).status).toBe(400);
+    const refused = await visit('203.0.113.1');
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('60');
+    expect((await visit('203.0.113.2')).status).toBe(400);
+  });
 });

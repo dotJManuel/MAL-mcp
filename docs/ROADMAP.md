@@ -5,7 +5,7 @@
 | 1    | Repositorio, TypeScript estricto, lint, tests, CI, `/mcp` sin estado, `/health`, protecciones de red y paquete para Vercel                                                                 | ✅     |
 | 2    | App registrada en MyAnimeList y probada con su ID real desde un PC y desde Vercel. Cliente de la API: tiempos límite, reintentos, ritmo compartido, errores y caché solo de datos públicos | ✅     |
 | 3    | Lectura pública: `search_titles`, `get_title`, `get_anime_ranking`, `get_manga_ranking`, `get_seasonal_anime`                                                                              | ✅     |
-| 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList y renovación de sus tokens con bloqueo entre instancias                                                                              |        |
+| 4    | OAuth 2.1 para los clientes MCP, login en MyAnimeList, tokens cifrados, renovación con bloqueo entre instancias y `get_my_profile`. Probado con una cuenta real                            | ✅     |
 | 5    | Página de cuenta, claves para otras apps y privacidad                                                                                                                                      |        |
 | 6    | Lista propia, sugerencias y cambios con confirmación                                                                                                                                       |        |
 | 7    | Pruebas en varios clientes y publicación                                                                                                                                                   |        |
@@ -37,7 +37,7 @@ De la [referencia](https://myanimelist.net/apiconfig/references/api/v2) y la [au
 - **Autenticación:** `X-MAL-CLIENT-ID` para datos públicos; OAuth para los de cada persona.
 - **PKCE:** solo admite el método `plain`.
 - **Permisos:** uno solo, `write:users`. La solo lectura la garantiza este servidor.
-- **Tokens:** el de acceso dura una hora según el texto, pero el ejemplo dice 28 días: hay que usar `expires_in`. El de renovación dura un mes. Renovar anula el de acceso anterior.
+- **Tokens** (comprobado con una cuenta real el 2026-12-21): el de acceso dura 31 días, aunque el texto dice una hora; se usa `expires_in`. El de renovación dura un mes según la documentación. Renovar anula el de acceso anterior al momento, pero el de renovación anterior se pudo usar otra vez. Dos logins de la misma persona son independientes: renovar uno no afecta al otro.
 - **Límite:** no publican ninguno; un exceso puede responder 403. La comunidad aconseja una petición por segundo, y ese es el ritmo de este servidor. Tras un 403 o un 429 se detiene un minuto, o lo que indique `Retry-After`.
 - **Borrar:** responde 404 si la entrada no existe, así que un reintento puede dar 404 tras haber funcionado.
 - **No ofrece:** personajes, equipo, favoritos, calendario de emisión ni perfiles ajenos.

@@ -7,6 +7,8 @@ const valid = {
   ALLOWED_ORIGINS: ' App.example.com, other.example ,,',
   SERVER_VERSION: '1.2.3',
   MAL_CLIENT_ID: '0123456789abcdef0123456789abcdef',
+  MAL_CLIENT_SECRET: 'a'.repeat(64),
+  CRON_SECRET: 'long-enough-secret',
   KV_REST_API_URL: 'https://redis.example.com',
   KV_REST_API_TOKEN: 'redis-token',
 };
@@ -19,7 +21,12 @@ describe('loadConfig', () => {
       allowedHosts: ['tracker.example.com'],
       allowedOrigins: ['app.example.com', 'other.example'],
       serverVersion: '1.2.3',
-      malClientId: '0123456789abcdef0123456789abcdef',
+      cronSecret: 'long-enough-secret',
+      malApp: {
+        clientId: '0123456789abcdef0123456789abcdef',
+        clientSecret: 'a'.repeat(64),
+        redirectUri: 'https://tracker.example.com/callback',
+      },
       redis: { url: 'https://redis.example.com', token: 'redis-token' },
     });
   });
@@ -38,6 +45,10 @@ describe('loadConfig', () => {
     ['SERVER_VERSION', 'latest'],
     ['MAL_CLIENT_ID', ''],
     ['MAL_CLIENT_ID', 'my-client-id'],
+    ['MAL_CLIENT_SECRET', ''],
+    ['MAL_CLIENT_SECRET', 'too-short'],
+    ['CRON_SECRET', undefined],
+    ['CRON_SECRET', 'short'],
     ['KV_REST_API_URL', undefined],
     ['KV_REST_API_URL', 'http://redis.example.com'],
     ['KV_REST_API_TOKEN', undefined],

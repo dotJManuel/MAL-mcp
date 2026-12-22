@@ -13,12 +13,14 @@ const config = loadConfig({
   PUBLIC_URL: 'http://localhost:8788',
   SERVER_VERSION: '0.0.0',
   MAL_CLIENT_ID: process.env['MAL_CLIENT_ID'],
+  // These calls never use it.
+  MAL_CLIENT_SECRET: '0'.repeat(64),
 });
 const platform = {
   store: createMemoryStore(),
   waitUntil: (promise: Promise<unknown>) => void promise,
 };
-const user = { id: 'live-test', accessToken: 'not-a-token' };
+const user = { id: 'live-test', getAccessToken: () => Promise.resolve('not-a-token') };
 const mal = createGateway(platform, config, createLogger()).forUser(user);
 const title = z.object({ id: z.number(), title: z.string() });
 

@@ -45,7 +45,7 @@ export function registerReadTool<I extends z.ZodObject, O extends z.ZodObject>(
         structuredContent: output,
       };
     } catch (error) {
-      return toErrorResult(error, name, tool.notFoundHint, services);
+      return await toErrorResult(error, name, tool.notFoundHint, services);
     }
   };
 
@@ -69,12 +69,12 @@ export function registerReadTool<I extends z.ZodObject, O extends z.ZodObject>(
 }
 
 /** Explains the failure and the way out. Never exposes unexpected internals. */
-function toErrorResult(
+async function toErrorResult(
   error: unknown,
   tool: string,
   notFoundHint: string,
-  { logger }: Services,
-): CallToolResult {
+  { logger, disconnect }: Services,
+): Promise<CallToolResult> {
   const fail = (text: string): CallToolResult => ({
     isError: true,
     content: [{ type: 'text', text }],
@@ -84,6 +84,15 @@ function toErrorResult(
     switch (error.kind) {
       case 'not_found':
         return fail(`Not found on MyAnimeList. ${notFoundHint}`);
+      case 'unauthorized':
+        // Without this the client would keep a connection that can never work.
+        // Once revoked, its next request gets a 401 and asks to sign in again.
+        await disconnect().catch((cause: unknown) => {
+          logger.error('disconnect_failed', { message: errorMessage(cause) });
+        });
+        return fail(
+          'MyAnimeList no longer accepts this sign-in. The account must be connected again.',
+        );
       case 'unavailable':
       case 'timeout':
         return fail(`${error.message}. This is usually temporary; trying later may work.`);

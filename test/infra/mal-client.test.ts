@@ -58,9 +58,12 @@ function setup(responses: (() => Response)[], overrides: Partial<MalClientDeps> 
     backoffBaseMs: 0,
     ...overrides,
   });
-  const client = gateway.forUser({ id: '7', accessToken: 'token-7' });
+  const getAccessToken = vi.fn((rejected?: string) =>
+    Promise.resolve(rejected === undefined ? 'token-7' : 'token-7-renewed'),
+  );
+  const client = gateway.forUser({ id: '7', getAccessToken });
   const headers = () => new Headers(fetchMock.mock.calls[0]?.[1].headers);
-  return { client, fetchMock, headers, store, blocks, logs, pending };
+  return { client, getAccessToken, fetchMock, headers, store, blocks, logs, pending };
 }
 
 const hang: FetchFn = (_url, init) =>
@@ -119,8 +122,16 @@ describe('MalClient', () => {
     expect(t.blocks).toEqual([]);
   });
 
+  it('asks for another token when one is refused', async () => {
+    const t = setup([refuse(401), ok]);
+    expect(await t.client.getAsUser(query)).toEqual(TITLE);
+    expect(t.getAccessToken.mock.calls).toEqual([[], ['token-7']]);
+    const sent = new Headers(t.fetchMock.mock.calls[1]?.[1].headers);
+    expect(sent.get('authorization')).toBe('Bearer token-7-renewed');
+  });
+
   it('recognises a rejected sign-in, without logging the token', async () => {
-    const t = setup([refuse(401, 'token is invalid')]);
+    const t = setup([refuse(401, 'token is invalid'), refuse(401)]);
     await expect(t.client.getAsUser(query)).rejects.toMatchObject({ kind: 'unauthorized' });
     expect(t.logs.join()).not.toContain('token-7');
   });
