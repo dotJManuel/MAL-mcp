@@ -58,9 +58,9 @@ Comprobado contra la API, porque no está documentado (2026-12-21):
 
 - **Claude Code 2.1:** muestra la confirmación, pero solo sus tres primeras líneas y cortadas al ancho de la ventana. Por eso el resumen ocupa tres: título, valores cortos y textos. Un comentario largo puede no verse entero.
 - **Claude Code sin interfaz (`claude -p`):** rechaza la confirmación, así que no puede hacer cambios.
-- **Servidor publicado** (2026-12-21): Claude, Gemini y Muse completan el login. Desde Claude se comprobaron las lecturas, con perfil y listas reales. Faltan por probar allí los cambios, y el uso de las herramientas desde Gemini y Muse.
+- **Servidor publicado** (2026-12-21): Claude, Gemini y Muse completan el login. Desde Claude se comprobaron las lecturas, con perfil y listas reales. También añadir, cambiar y borrar un anime, con su aviso de confirmación cada vez. Faltan por probar los cambios de manga con una cuenta real, y el uso de las herramientas desde Gemini y Muse.
 - **Consultas simultáneas:** con ocho a la vez, alguna puede recibir el aviso de límite y tiene que repetirse unos segundos después.
 
 ## Pendiente
 
-- Avisar a MyAnimeList antes de abrirlo a otras personas: ver [DEPLOY.md](DEPLOY.md). Hasta entonces, `ALLOWED_USERS` solo admite la cuenta del autor.
+- Abrirlo a otras personas. Por ahora es de uso personal: `ALLOWED_USERS` solo admite la cuenta del autor. Antes hay que avisar a MyAnimeList y esperar su respuesta: ver [DEPLOY.md](DEPLOY.md).

@@ -12,7 +12,7 @@ en Neon. No comparte proyecto, base de datos ni app de MyAnimeList con ningún o
    comercial, con `https://northframe-anime-tracker.vercel.app/callback` como _App Redirect URL_.
    No reutilices la de desarrollo.
 4. **Quién puede entrar:** `ALLOWED_USERS` son los ID numéricos de MyAnimeList permitidos,
-   separados por comas. `everyone` lo abre a todos: ver _Abrirlo a otras personas_.
+   separados por comas. `everyone` lo abre a todos: ver _Aviso a MyAnimeList_.
 
 ## Pasos
 
@@ -63,15 +63,17 @@ en Neon. No comparte proyecto, base de datos ni app de MyAnimeList con ningún o
    npm run check:deploy -- https://northframe-anime-tracker.vercel.app
    ```
 
-## Abrirlo a otras personas
+## Aviso a MyAnimeList
 
-Su licencia obliga a avisar a MyAnimeList al ponerlo a disposición de usuarios (4b), y prohíbe
-guardar o procesar en el servidor datos personales de sus usuarios (3c). Este servidor guarda el
-ID de usuario y tokens cifrados, y las listas pasan por él sin guardarse. Si eso está permitido
-lo tienen que aclarar ellos.
+Su licencia pide avisar al lanzar una aplicación o al ponerla a disposición de usuarios (4b), y
+de nuevo con cada novedad importante. El aviso se envía desde su formulario de soporte (19b).
 
-Hasta tener su respuesta por escrito, deja en `ALLOWED_USERS` solo tu cuenta. El aviso se envía
-desde su formulario de soporte (19b).
+También prohíbe guardar o procesar en el servidor datos personales de sus usuarios (3c). Este
+servidor guarda el ID de usuario y tokens cifrados, y las listas pasan por él sin guardarse. La
+cláusula no exceptúa la cuenta propia, así que conviene preguntarlo en el mismo aviso.
+
+Hasta tener su respuesta por escrito, deja en `ALLOWED_USERS` solo tu cuenta. Si dicen que no,
+hay que dejar de usar el servidor.
 
 ## Si algo va mal
 
